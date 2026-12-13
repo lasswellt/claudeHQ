@@ -29,6 +29,34 @@ describe('SessionRecord schema', () => {
   });
 });
 
+describe('SessionRecord tmux_target', () => {
+  const base = { id: 's', machine_id: 'm', prompt: 'p', cwd: '/', status: 'running', created_at: 1 } as const;
+
+  it('keeps tmux_target through parsing', () => {
+    const tmux_target = { socket: 'chq', session: 'chq-1', pane: '%3' };
+    expect(sessionRecordSchema.parse({ ...base, tmux_target }).tmux_target).toEqual(tmux_target);
+  });
+
+  it('accepts null and omitted tmux_target', () => {
+    expect(sessionRecordSchema.parse({ ...base, tmux_target: null }).tmux_target).toBeNull();
+    expect(sessionRecordSchema.parse(base).tmux_target).toBeUndefined();
+  });
+
+  it('rejects a malformed pane', () => {
+    expect(() => sessionRecordSchema.parse({ ...base, tmux_target: { socket: 'chq', session: 's', pane: '3' } })).toThrow();
+  });
+});
+
+describe('MachineRecord ssh_host', () => {
+  const base = { id: 'm', last_seen: 1, status: 'online' } as const;
+
+  it('keeps ssh_host, accepts null and omitted', () => {
+    expect(machineRecordSchema.parse({ ...base, ssh_host: 'me@box' }).ssh_host).toBe('me@box');
+    expect(machineRecordSchema.parse({ ...base, ssh_host: null }).ssh_host).toBeNull();
+    expect(machineRecordSchema.parse(base).ssh_host).toBeUndefined();
+  });
+});
+
 describe('MachineRecord schema', () => {
   it('parses a valid machine', () => {
     const result = machineRecordSchema.parse({
