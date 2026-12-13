@@ -21,14 +21,15 @@ export function createDAL(db: Database.Database) {
   // ── Machines ────────────────────────────────────────────────
 
   const upsertMachineStmt = db.prepare(`
-    INSERT INTO machines (id, display_name, last_seen, status, max_sessions, meta)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO machines (id, display_name, last_seen, status, max_sessions, meta, ssh_host)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       display_name = COALESCE(excluded.display_name, machines.display_name),
       last_seen = excluded.last_seen,
       status = excluded.status,
       max_sessions = excluded.max_sessions,
-      meta = COALESCE(excluded.meta, machines.meta)
+      meta = COALESCE(excluded.meta, machines.meta),
+      ssh_host = COALESCE(excluded.ssh_host, machines.ssh_host)
   `);
 
   const getMachineStmt = db.prepare('SELECT * FROM machines WHERE id = ?');
@@ -57,8 +58,12 @@ export function createDAL(db: Database.Database) {
       diff_deletions = COALESCE(?, diff_deletions)
     WHERE id = ?
   `);
-  const updateSessionOutcomeStmt = db.prepare('UPDATE sessions SET outcome_summary = ? WHERE id = ?');
-  const outcomeIdsByClaudeStmt = db.prepare('SELECT id FROM sessions WHERE id = ? OR claude_session_id = ?');
+  const updateSessionOutcomeStmt = db.prepare(
+    'UPDATE sessions SET outcome_summary = ? WHERE id = ?',
+  );
+  const outcomeIdsByClaudeStmt = db.prepare(
+    'SELECT id FROM sessions WHERE id = ? OR claude_session_id = ?',
+  );
   const jobPrUrlStmt = db.prepare(
     'SELECT j.pr_url AS pr_url FROM sessions s JOIN jobs j ON j.id = s.job_id WHERE s.id = ?',
   );
@@ -71,6 +76,7 @@ export function createDAL(db: Database.Database) {
   const listFinishedUnreviewedStmt = db.prepare(`
     SELECT * FROM sessions
     WHERE status IN ('completed', 'failed', 'cancelled')
+      AND kind IS NOT 'terminal'
       AND ended_at >= ? AND reviewed_at IS NULL
     ORDER BY ended_at DESC, created_at DESC
     LIMIT ?
@@ -92,7 +98,11 @@ export function createDAL(db: Database.Database) {
   `);
 
   const updateSessionStatusStmt = db.prepare(
-    'UPDATE sessions SET status = ?, last_activity_at = ? WHERE id = ?',
+    `UPDATE sessions SET
+      status = @status,
+      last_activity_at = @now,
+      ended_at = CASE WHEN @status IN ('completed', 'failed', 'cancelled') THEN COALESCE(ended_at, @now) ELSE ended_at END
+    WHERE id = @id`,
   );
 
   // ── Agent-view sessions ─────────────────────────────────────
@@ -102,10 +112,11 @@ export function createDAL(db: Database.Database) {
   );
   const upsertAgentViewStmt = db.prepare(`
     INSERT INTO sessions (id, machine_id, prompt, cwd, status, claude_session_id, source, kind,
-      display_name, agent_status, attachable, started_at, last_activity_at, created_at)
+      display_name, agent_status, attachable, tmux_target, started_at, last_activity_at, created_at)
     VALUES (@id, @machineId, @prompt, @cwd, 'running', @id, 'agent_view', @kind,
-      @displayName, @agentStatus, @attachable, @startedAt, @now, @now)
+      @displayName, @agentStatus, @attachable, @tmuxTarget, @startedAt, @now, @now)
     ON CONFLICT(id) DO UPDATE SET
+      machine_id = excluded.machine_id,
       prompt = excluded.prompt,
       cwd = excluded.cwd,
       status = 'running',
@@ -114,13 +125,17 @@ export function createDAL(db: Database.Database) {
       display_name = excluded.display_name,
       agent_status = excluded.agent_status,
       attachable = excluded.attachable,
+      tmux_target = excluded.tmux_target,
+      attention_state = CASE WHEN sessions.status IS NOT 'running' THEN NULL ELSE sessions.attention_state END,
       last_activity_at = CASE
         WHEN sessions.status IS NOT 'running'
           OR sessions.agent_status IS NOT excluded.agent_status
           OR sessions.display_name IS NOT excluded.display_name
           OR sessions.attachable IS NOT excluded.attachable
+          OR sessions.tmux_target IS NOT excluded.tmux_target
           OR sessions.cwd IS NOT excluded.cwd
           OR sessions.kind IS NOT excluded.kind
+          OR sessions.machine_id IS NOT excluded.machine_id
         THEN excluded.last_activity_at
         ELSE sessions.last_activity_at
       END
@@ -145,6 +160,9 @@ export function createDAL(db: Database.Database) {
       displayName: s.name ?? null,
       agentStatus: s.status,
       attachable: s.attachable === undefined ? null : s.attachable ? 1 : 0,
+      tmuxTarget: s.tmux
+        ? JSON.stringify({ socket: s.tmux.socket, session: s.tmux.session, pane: s.tmux.pane })
+        : null,
       startedAt: Math.floor(s.startedAt / 1000),
       now,
     };
@@ -152,8 +170,10 @@ export function createDAL(db: Database.Database) {
     if (!before) return true;
     return (
       before.status !== 'running' ||
+      before.machine_id !== machineId ||
       before.agent_status !== params.agentStatus ||
       (before.attachable ?? null) !== params.attachable ||
+      (before.tmux_target ?? null) !== params.tmuxTarget ||
       (before.display_name ?? null) !== params.displayName ||
       before.cwd !== params.cwd ||
       before.kind !== params.kind
@@ -220,10 +240,31 @@ export function createDAL(db: Database.Database) {
     (id, machine_id, prompt, cwd, status, claude_session_id, source, started_at, last_activity_at)
     VALUES (?, ?, '', ?, 'running', ?, 'agent_view', unixepoch(), unixepoch())
   `);
-  const ensureHookSessionTx = db.transaction((sessionId: string, machineId: string, cwd: string): void => {
-    insertHookMachineStmt.run(machineId);
-    insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
-  });
+  const getSessionMachineStmt = db.prepare('SELECT machine_id, source FROM sessions WHERE id = ?');
+  const moveHookSessionStmt = db.prepare(
+    "UPDATE sessions SET machine_id = ?, cwd = CASE WHEN ? = '' THEN cwd ELSE ? END WHERE id = ? AND source = 'agent_view'",
+  );
+  const ensureHookSessionTx = db.transaction(
+    (sessionId: string, machineId: string, cwd: string): { movedFrom: string } | null => {
+      insertHookMachineStmt.run(machineId);
+      const before = getSessionMachineStmt.get(sessionId) as
+        | { machine_id: string; source: string }
+        | undefined;
+      if (!before) {
+        insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
+        return null;
+      }
+      // Sessions moved between machines (e.g. scripts/chq-hop.sh) keep their id; follow them.
+      if (
+        machineId === 'unknown' ||
+        before.source !== 'agent_view' ||
+        before.machine_id === machineId
+      )
+        return null;
+      moveHookSessionStmt.run(machineId, cwd, cwd, sessionId);
+      return { movedFrom: before.machine_id };
+    },
+  );
 
   const insertSessionEventStmt = db.prepare(`
     INSERT INTO session_events (session_id, event_type, payload)
@@ -245,6 +286,7 @@ export function createDAL(db: Database.Database) {
       status: string;
       maxSessions: number;
       meta?: string;
+      sshHost?: string;
     }): void {
       upsertMachineStmt.run(
         machine.id,
@@ -253,6 +295,7 @@ export function createDAL(db: Database.Database) {
         machine.status,
         machine.maxSessions,
         machine.meta ?? null,
+        machine.sshHost ?? null,
       );
     },
 
@@ -312,7 +355,9 @@ export function createDAL(db: Database.Database) {
 
     /** Mark running agent_view sessions on a machine not in presentIds as completed. Returns ended ids. */
     markMissingAgentViewSessionsEnded(machineId: string, presentIds: string[]): string[] {
-      return db.transaction(() => markMissingEnded(machineId, presentIds, Math.floor(Date.now() / 1000)))();
+      return db.transaction(() =>
+        markMissingEnded(machineId, presentIds, Math.floor(Date.now() / 1000)),
+      )();
     },
 
     /** Apply a full agent-view snapshot atomically. */
@@ -327,7 +372,11 @@ export function createDAL(db: Database.Database) {
         for (const s of sessions) {
           if (upsertAgentView(machineId, s, now)) changedIds.push(s.sessionId);
         }
-        const ended = markMissingEnded(machineId, sessions.map((s) => s.sessionId), now);
+        const ended = markMissingEnded(
+          machineId,
+          sessions.map((s) => s.sessionId),
+          now,
+        );
         changedIds.push(...ended);
         return { upserted: sessions.length, ended: ended.length, changedIds };
       })();
@@ -358,7 +407,9 @@ export function createDAL(db: Database.Database) {
 
     /** Write the outcome to the session with this id and to any session whose claude_session_id matches; returns the ids written. */
     updateSessionOutcomeByClaudeId(claudeSessionId: string, summary: string): string[] {
-      const ids = (outcomeIdsByClaudeStmt.all(claudeSessionId, claudeSessionId) as { id: string }[]).map((r) => r.id);
+      const ids = (
+        outcomeIdsByClaudeStmt.all(claudeSessionId, claudeSessionId) as { id: string }[]
+      ).map((r) => r.id);
       for (const id of ids) updateSessionOutcomeStmt.run(summary, id);
       return ids;
     },
@@ -370,7 +421,9 @@ export function createDAL(db: Database.Database) {
 
     /** Finished (completed/failed/cancelled), unreviewed sessions ended at or after sinceTs, newest first. */
     listFinishedUnreviewed(sinceTs: number, limit = 100): SessionRecord[] {
-      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(withPrUrl);
+      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(
+        withPrUrl,
+      );
     },
 
     getSession(id: string): SessionRecord | undefined {
@@ -445,7 +498,7 @@ export function createDAL(db: Database.Database) {
     },
 
     updateSessionStatus(id: string, status: string): void {
-      updateSessionStatusStmt.run(status, Math.floor(Date.now() / 1000), id);
+      updateSessionStatusStmt.run({ status, now: Math.floor(Date.now() / 1000), id });
     },
 
     // Queue
@@ -525,10 +578,15 @@ export function createDAL(db: Database.Database) {
     // Session Events
     /**
      * Register a session first seen through a hook (started outside the hub, e.g. `ssh host claude --bg`,
-     * before the agent's next agent-view sync). No-op when the session already exists.
+     * before the agent's next agent-view sync). When an agent-view session already exists on another
+     * machine and the hook names a known one, the session is re-filed there and the old machine returned.
      */
-    ensureHookSession(sessionId: string, machineId: string, cwd: string): void {
-      ensureHookSessionTx(sessionId, machineId, cwd);
+    ensureHookSession(
+      sessionId: string,
+      machineId: string,
+      cwd: string,
+    ): { movedFrom: string } | null {
+      return ensureHookSessionTx(sessionId, machineId, cwd);
     },
 
     insertSessionEvent(sessionId: string, eventType: string, payload: string): void {
@@ -552,8 +610,30 @@ function parseMachineRow(row: Record<string, unknown>): MachineRecord {
     last_seen: row.last_seen as number,
     status: row.status as 'online' | 'offline',
     max_sessions: row.max_sessions as number,
-    meta: row.meta ? (JSON.parse(row.meta as string) as { version: string; os: string; arch: string }) : undefined,
+    ssh_host: (row.ssh_host as string | null) ?? null,
+    meta: row.meta
+      ? (JSON.parse(row.meta as string) as { version: string; os: string; arch: string })
+      : undefined,
   };
+}
+
+function parseTmuxTarget(raw: unknown): SessionRecord['tmux_target'] {
+  if (typeof raw !== 'string') return null;
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    if (
+      v &&
+      (v.socket === 'chq' || v.socket === 'default') &&
+      typeof v.session === 'string' &&
+      typeof v.pane === 'string' &&
+      /^%\d+$/.test(v.pane)
+    ) {
+      return { socket: v.socket, session: v.session, pane: v.pane };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 function parseSessionRow(row: Record<string, unknown>): SessionRecord {
@@ -580,6 +660,7 @@ function parseSessionRow(row: Record<string, unknown>): SessionRecord {
     display_name: (row.display_name as string) ?? undefined,
     agent_status: (row.agent_status as string) ?? undefined,
     attachable: row.attachable == null ? undefined : row.attachable === 1,
+    tmux_target: parseTmuxTarget(row.tmux_target),
     ...(typeof row.attention_state === 'string' ? { attention_state: row.attention_state } : {}),
     ...(typeof row.branch === 'string' ? { branch: row.branch } : {}),
     ...(typeof row.head_sha === 'string' ? { head_sha: row.head_sha } : {}),

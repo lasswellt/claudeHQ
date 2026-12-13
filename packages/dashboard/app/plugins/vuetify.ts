@@ -18,6 +18,7 @@ export default defineNuxtPlugin((nuxtApp) => {
             background: CONSOLE_COLORS.ground,
             surface: CONSOLE_COLORS.panel,
             'surface-variant': CONSOLE_COLORS.inset,
+            'on-surface-variant': CONSOLE_COLORS.ink,
             'on-background': CONSOLE_COLORS.ink,
             'on-surface': CONSOLE_COLORS.ink,
             primary: CONSOLE_COLORS.accent,

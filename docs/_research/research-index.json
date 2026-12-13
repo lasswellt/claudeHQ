@@ -340,5 +340,75 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-11-29_terminal-passthrough.md"
+  },
+  {
+    "slug": "move-sessions-to-devbox",
+    "title": "Moving Laptop Sessions to devbox and Managing Them in claudeHQ",
+    "date": "2026-12-13",
+    "tags": [
+      "agent",
+      "hub",
+      "sessions",
+      "migration",
+      "tmux",
+      "devbox",
+      "transcript",
+      "resume"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_move-sessions-to-devbox.md"
+  },
+  {
+    "slug": "local-terminal-attach",
+    "title": "Attaching a Local Omarchy Terminal to claudeHQ Sessions",
+    "date": "2026-12-13",
+    "tags": [
+      "dashboard",
+      "agent",
+      "hub",
+      "tmux",
+      "terminal",
+      "omarchy",
+      "url-scheme",
+      "ssh",
+      "desktop"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_local-terminal-attach.md"
+  },
+  {
+    "slug": "dashboard-review-fixes",
+    "title": "Dashboard review fixes: root causes and the smallest correct change for each",
+    "date": "2026-12-13",
+    "tags": [
+      "dashboard",
+      "hub",
+      "agent",
+      "session-lifecycle",
+      "attention",
+      "layout",
+      "costs",
+      "machines",
+      "help"
+    ],
+    "packages": [
+      "dashboard",
+      "hub",
+      "agent",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_dashboard-review-fixes.md"
   }
 ]

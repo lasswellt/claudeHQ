@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 export const agentConfigSchema = z.object({
   machineId: z.string(),
   displayName: z.string().optional(),
+  sshHost: z.string().max(128).regex(/^[A-Za-z0-9._@-]+$/).optional(),
   hubUrl: z.string().url(),
   claudeBinary: z.string().default('claude'),
   defaultFlags: z.array(z.string()).default([]),

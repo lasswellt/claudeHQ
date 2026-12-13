@@ -24,10 +24,11 @@ import {
   findPaneForPid,
   tmuxPaneSessionId,
   tmuxAttachCommand,
+  tmuxTargetOf,
   listTmuxClients,
   type TmuxPane,
 } from './tmux.js';
-import { planTmuxAttach, fitOwnClient, checkPaneRoot, readTmuxPanePath, PaneRootCache } from './tmux-attach.js';
+import { planTmuxAttach, fitOwnClient, reconcileSharedSize, type FitDeps, checkPaneRoot, readTmuxPanePath, PaneRootCache } from './tmux-attach.js';
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
@@ -70,6 +71,39 @@ export interface TmuxAttachState {
   socket: string;
   paneId: string;
   sharedSize?: boolean;
+  /** the user pressed Fit: stay size-driving until no real terminal is attached */
+  fitRequested?: boolean;
+  /** size-neutrality was set by the reconcile pass (not by the attach plan) */
+  autoShared?: boolean;
+}
+
+/**
+ * State after a successful Fit: our client drives the size again and stays that way.
+ * @param state - recorded attach state
+ * @returns the updated state
+ */
+export function applyFitState(state: TmuxAttachState): TmuxAttachState {
+  return { ...state, fitRequested: true, sharedSize: false, autoShared: false };
+}
+
+/**
+ * Applies one reconcile pass to the recorded state. A real terminal count of zero
+ * clears fitRequested so the next terminal that joins takes the size again.
+ * @param state - recorded attach state
+ * @param result - reconcile outcome, or null when tmux failed
+ * @returns the updated state (the same object when result is null)
+ */
+export function applyReconcileResult(
+  state: TmuxAttachState,
+  result: { sharedSize: boolean; autoShared: boolean; foreignClients: number } | null,
+): TmuxAttachState {
+  if (!result) return state;
+  return {
+    ...state,
+    sharedSize: result.sharedSize,
+    autoShared: result.autoShared,
+    fitRequested: result.foreignClients === 0 ? false : (state.fitRequested ?? false),
+  };
 }
 
 /**
@@ -144,6 +178,7 @@ export class Daemon {
       version: '0.1.0',
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
+      sshHost: config.sshHost ?? os.hostname(),
       onMessage: (msg) => this.handleHubMessage(msg),
     });
   }
@@ -704,6 +739,7 @@ export class Daemon {
         attachable: pane !== null || s.kind !== 'interactive',
         state: s.state ?? undefined,
         waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
+        ...(pane ? { tmux: tmuxTargetOf(pane) } : {}),
         };
       });
       const bgIds = new Set(sessions.map((x) => x.sessionId));
@@ -739,6 +775,7 @@ export class Daemon {
           startedAt,
           pid: pane.panePid,
           attachable: true,
+          tmux: tmuxTargetOf(pane),
         });
       }
       for (const id of this.tmuxFirstSeen.keys()) if (!seen.has(id)) this.tmuxFirstSeen.delete(id);
@@ -759,6 +796,57 @@ export class Daemon {
       }
     } finally {
       this.bgSyncInFlight = false;
+    }
+    await this.reconcileAttachSizes();
+  }
+
+  private tmuxFitDeps(): FitDeps {
+    return {
+      listClients: listTmuxClients,
+      run: async (command, args) => {
+        await execFileAsync(command, args, { timeout: 5000 });
+      },
+    };
+  }
+
+  /** Lets a terminal that joins a window take the size over, and hands it back when it leaves. */
+  private async reconcileAttachSizes(): Promise<void> {
+    // Every attach-pool client is ours, including short-lived reply attaches that have no tmuxAttached entry.
+    const agentPids = new Set<number>(this.attachPool.pids());
+    for (const [sessionId, st] of [...this.tmuxAttached]) {
+      try {
+        const ownPid = this.attachPool.pid(sessionId);
+        if (ownPid === undefined) continue;
+        const result = await reconcileSharedSize(this.tmuxFitDeps(), {
+          socket: st.socket,
+          paneId: st.paneId,
+          ownPid,
+          agentPids,
+          state: {
+            readonly: st.readonly,
+            fitRequested: st.fitRequested ?? false,
+            sharedSize: st.sharedSize ?? false,
+            autoShared: st.autoShared ?? false,
+          },
+        });
+        const current = this.tmuxAttached.get(sessionId);
+        if (!current) continue;
+        if (current !== st) {
+          // Fit or a re-attach landed while this pass was waiting on tmux: its state wins.
+          // If this pass just made the client size-neutral, hand the size back.
+          if (result?.autoShared && !st.autoShared && current.fitRequested) {
+            await fitOwnClient(this.tmuxFitDeps(), current.socket, current.paneId, ownPid);
+          }
+          continue;
+        }
+        const next = applyReconcileResult(current, result);
+        if (result && (next.sharedSize ?? false) !== (current.sharedSize ?? false)) {
+          log.info({ sessionId, sharedSize: next.sharedSize }, 'Window size owner changed');
+        }
+        this.tmuxAttached.set(sessionId, next);
+      } catch (err) {
+        log.warn({ sessionId, err }, 'Size reconcile failed');
+      }
     }
   }
 
@@ -849,7 +937,7 @@ export class Daemon {
         const plan = planTmuxAttach(entry.pane, msg.mode ?? 'control', existing);
         attachOpts = { ...opts, override: plan.override };
         sharedSize = plan.sharedSize;
-        state = { readonly: plan.readonly, socket: entry.pane.socket, paneId: entry.pane.paneId, sharedSize: plan.sharedSize };
+        state = { readonly: plan.readonly, socket: entry.pane.socket, paneId: entry.pane.paneId, sharedSize: plan.sharedSize, fitRequested: false, autoShared: false };
       }
       this.attachPool.attach(msg.sessionId, attachOpts);
       if (state) this.tmuxAttached.set(msg.sessionId, state);
@@ -876,18 +964,12 @@ export class Daemon {
       return;
     }
     try {
-      const ok = await fitOwnClient(
-        {
-          listClients: listTmuxClients,
-          run: async (command, args) => {
-            await execFileAsync(command, args, { timeout: 5000 });
-          },
-        },
-        st.socket,
-        st.paneId,
-        pid,
-      );
+      const ok = await fitOwnClient(this.tmuxFitDeps(), st.socket, st.paneId, pid);
       if (!ok) this.sendBgError('attach', 'tmux client for this attach not found', { sessionId });
+      else {
+        const current = this.tmuxAttached.get(sessionId);
+        if (current) this.tmuxAttached.set(sessionId, applyFitState(current));
+      }
     } catch (err) {
       log.error({ sessionId, err }, 'Fit failed');
       this.sendBgError('attach', err instanceof Error ? err.message : 'fit failed', { sessionId });

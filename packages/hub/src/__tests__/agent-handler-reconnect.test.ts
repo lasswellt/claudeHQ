@@ -21,11 +21,11 @@ class FakeSocket extends EventEmitter {
   }
 }
 
-const register = (socket: FakeSocket, machineId: string): void => {
+const register = (socket: FakeSocket, machineId: string, sshHost?: string): void => {
   socket.emit(
     'message',
     Buffer.from(
-      JSON.stringify({ type: 'agent:register', machineId, version: '1', maxSessions: 2, os: 'linux' }),
+      JSON.stringify({ type: 'agent:register', machineId, version: '1', maxSessions: 2, os: 'linux', sshHost }),
     ),
   );
 };
@@ -46,6 +46,16 @@ describe('AgentHandler reconnect and liveness', () => {
     handler.dispose();
     vi.useRealTimers();
     await app.close();
+  });
+
+  it('stores the registered ssh host and keeps it when a later register omits it', () => {
+    const a = new FakeSocket();
+    handler.handleConnection(a as unknown as WebSocket);
+    register(a, 'm1', 'box.example');
+    expect(dal.getMachine('m1')?.ssh_host).toBe('box.example');
+
+    register(a, 'm1');
+    expect(dal.getMachine('m1')?.ssh_host).toBe('box.example');
   });
 
   it('closing a stale socket keeps the newer one connected and starts no offline timer', () => {

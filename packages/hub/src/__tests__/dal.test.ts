@@ -221,12 +221,22 @@ describe('Session Events DAL', () => {
 describe('Agent-view session ingest', () => {
   const sid = '11111111-1111-4111-8111-111111111111';
   const info = (over: Record<string, unknown> = {}) => ({
-    sessionId: sid, kind: 'bg', status: 'busy', name: 'fix bug', cwd: '/w', startedAt: 1710000000000, attachable: true, ...over,
+    sessionId: sid,
+    kind: 'bg',
+    status: 'busy',
+    name: 'fix bug',
+    cwd: '/w',
+    startedAt: 1710000000000,
+    attachable: true,
+    ...over,
   });
 
   it('has migration columns', () => {
-    const cols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
-    for (const c of ['source', 'kind', 'display_name', 'agent_status', 'attachable']) expect(cols).toContain(c);
+    const cols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    for (const c of ['source', 'kind', 'display_name', 'agent_status', 'attachable'])
+      expect(cols).toContain(c);
   });
 
   it('creates agent_view rows with id = sessionId', () => {
@@ -247,6 +257,23 @@ describe('Agent-view session ingest', () => {
     expect(dal.applyAgentViewSnapshot('m1', [info({ status: 'idle' })]).changedIds).toEqual([sid]);
   });
 
+  it('clears the ended attention_state when a completed session returns to running', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('ended', sid);
+    dal.updateSessionStatus(sid, 'completed');
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    const s = dal.getSession(sid)!;
+    expect(s.status).toBe('running');
+    expect(s.attention_state).toBeUndefined();
+  });
+
+  it('keeps a waiting attention_state on a running session across a snapshot', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('waiting_reply', sid);
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    expect(dal.getSession(sid)!.attention_state).toBe('waiting_reply');
+  });
+
   it('ends sessions missing from a later snapshot', () => {
     dal.applyAgentViewSnapshot('m1', [info()]);
     const r = dal.applyAgentViewSnapshot('m1', []);
@@ -255,6 +282,70 @@ describe('Agent-view session ingest', () => {
     const s = dal.getSession(sid)!;
     expect(s.status).toBe('completed');
     expect(s.ended_at).toBeGreaterThan(0);
+  });
+
+  it('re-files a session onto the machine whose agent now reports it', () => {
+    dal.applyAgentViewSnapshot('laptop', [info()]);
+    const r = dal.applyAgentViewSnapshot('devbox', [info()]);
+    expect(r.changedIds).toEqual([sid]);
+    expect(dal.getSession(sid)!.machine_id).toBe('devbox');
+    // The old machine's next snapshot no longer owns it, so it is not ended there.
+    expect(dal.applyAgentViewSnapshot('laptop', []).ended).toBe(0);
+    expect(dal.getSession(sid)!.status).toBe('running');
+  });
+
+  it('has tmux_target and ssh_host columns', () => {
+    const sCols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    const mCols = (db.prepare('PRAGMA table_info(machines)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    expect(sCols).toContain('tmux_target');
+    expect(mCols).toContain('ssh_host');
+  });
+
+  it('stores the tmux target with stable key order and parses it back', () => {
+    const tmux = { pane: '%3', session: 'work', socket: 'chq' as const };
+    dal.applyAgentViewSnapshot('m1', [info({ tmux })]);
+    const raw = db.prepare('SELECT tmux_target FROM sessions WHERE id = ?').get(sid) as {
+      tmux_target: string;
+    };
+    expect(raw.tmux_target).toBe('{"socket":"chq","session":"work","pane":"%3"}');
+    expect(dal.getSession(sid)!.tmux_target).toEqual({
+      socket: 'chq',
+      session: 'work',
+      pane: '%3',
+    });
+  });
+
+  it('clears the tmux target when the agent stops reporting it', () => {
+    dal.applyAgentViewSnapshot('m1', [
+      info({ tmux: { socket: 'default', session: 's', pane: '%1' } }),
+    ]);
+    const r = dal.applyAgentViewSnapshot('m1', [info()]);
+    expect(r.changedIds).toEqual([sid]);
+    expect(dal.getSession(sid)!.tmux_target).toBeNull();
+  });
+
+  it('reports a change when only the tmux target changes', () => {
+    dal.applyAgentViewSnapshot('m1', [info({ tmux: { socket: 'chq', session: 's', pane: '%1' } })]);
+    expect(
+      dal.applyAgentViewSnapshot('m1', [
+        info({ tmux: { socket: 'chq', session: 's', pane: '%1' } }),
+      ]).changedIds,
+    ).toEqual([]);
+    expect(
+      dal.applyAgentViewSnapshot('m1', [
+        info({ tmux: { socket: 'chq', session: 's', pane: '%2' } }),
+      ]).changedIds,
+    ).toEqual([sid]);
+  });
+
+  it('returns a null tmux target for unparseable stored JSON', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    db.prepare('UPDATE sessions SET tmux_target = ? WHERE id = ?').run('{not json', sid);
+    expect(dal.getSession(sid)!.tmux_target).toBeNull();
   });
 
   it('never touches hub-sourced sessions', () => {
@@ -279,5 +370,49 @@ describe('Session attention_state', () => {
     db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('waiting', 'att-2');
     expect(dal.getSession('att-2')!.attention_state).toBe('waiting');
     expect(dal.listSessions().find((s) => s.id === 'att-2')!.attention_state).toBe('waiting');
+  });
+});
+
+describe('Hook session registration', () => {
+  const sid = '22222222-2222-4222-8222-222222222222';
+
+  it('creates the session on first sight and reports no move', () => {
+    expect(dal.ensureHookSession(sid, 'laptop', '/w')).toBeNull();
+    const s = dal.getSession(sid)!;
+    expect(s.machine_id).toBe('laptop');
+    expect(s.source).toBe('agent_view');
+  });
+
+  it('is a no-op for repeat hooks from the same machine', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    expect(dal.ensureHookSession(sid, 'laptop', '/w')).toBeNull();
+    expect(dal.getSession(sid)!.machine_id).toBe('laptop');
+  });
+
+  it('moves the session when a hook arrives from another machine', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    expect(dal.ensureHookSession(sid, 'devbox', '/w2')).toEqual({ movedFrom: 'laptop' });
+    const s = dal.getSession(sid)!;
+    expect(s.machine_id).toBe('devbox');
+    expect(s.cwd).toBe('/w2');
+  });
+
+  it('keeps the cwd when the moving hook carries none', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    dal.ensureHookSession(sid, 'devbox', '');
+    expect(dal.getSession(sid)!.cwd).toBe('/w');
+  });
+
+  it('does not move on hooks without a machine header', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    expect(dal.ensureHookSession(sid, 'unknown', '/w')).toBeNull();
+    expect(dal.getSession(sid)!.machine_id).toBe('laptop');
+  });
+
+  it('never moves hub-launched sessions', () => {
+    dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 1 });
+    dal.insertSession({ id: sid, machineId: 'm1', prompt: 'p', cwd: '/x', status: 'running' });
+    expect(dal.ensureHookSession(sid, 'devbox', '/x')).toBeNull();
+    expect(dal.getSession(sid)!.machine_id).toBe('m1');
   });
 });

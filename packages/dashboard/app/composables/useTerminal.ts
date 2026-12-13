@@ -66,17 +66,17 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     if (size) options?.onResize?.(size.cols, size.rows);
   }
 
-  // Keep the terminal wrapper (marked data-terminal-wrapper; falls back to the container)
-  // above the soft keyboard on touch devices, leaving data-reserve px for the key bar and input.
+  // Keep the terminal above the soft keyboard on touch devices by capping its container. Pages
+  // that size themselves to the visible viewport (useFillViewport, root marked data-fill-viewport)
+  // already shrink the terminal with the keyboard, so nothing is done there.
   function trackVisualViewport(container: HTMLElement): void {
     const vv = typeof window !== 'undefined' ? window.visualViewport : null;
     if (!vv || !isTouchDevice()) return;
-    const el = container.closest<HTMLElement>('[data-terminal-wrapper]') ?? container;
-    const reserve = Number(el.dataset.reserve ?? 0) || 0;
+    if (container.closest('[data-fill-viewport]')) return;
     const apply = (): void => {
-      const top = el.getBoundingClientRect().top;
-      const h = Math.max(200, Math.floor(vv.height - Math.max(top, 0) - reserve));
-      el.style.height = `${h}px`;
+      const top = container.getBoundingClientRect().top;
+      const h = Math.max(200, Math.floor(vv.height - Math.max(top, 0)));
+      container.style.maxHeight = `${h}px`;
     };
     vv.addEventListener('resize', apply);
     vv.addEventListener('scroll', apply);
@@ -84,7 +84,7 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     viewportCleanup = () => {
       vv.removeEventListener('resize', apply);
       vv.removeEventListener('scroll', apply);
-      el.style.height = '';
+      container.style.maxHeight = '';
     };
   }
 

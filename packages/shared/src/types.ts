@@ -4,6 +4,14 @@ import { z } from 'zod';
 export const sessionStatusSchema = z.enum(['queued', 'blocked', 'running', 'completed', 'failed', 'cancelled']);
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;
 
+// -- tmux attach target (mirrors agentViewSessionSchema.tmux in protocol.ts; protocol.ts imports this file) --
+export const tmuxTargetSchema = z.object({
+  socket: z.enum(['chq', 'default']),
+  session: z.string().max(128),
+  pane: z.string().regex(/^%\d+$/),
+});
+export type TmuxTarget = z.infer<typeof tmuxTargetSchema>;
+
 // -- Session Record --
 export const sessionRecordSchema = z.object({
   id: z.string(),
@@ -41,6 +49,8 @@ export const sessionRecordSchema = z.object({
   outcome_summary: z.string().optional(),
   pr_url: z.string().optional(),
   reviewed_at: z.number().optional(),
+  // Where the session's tmux pane lives, for a local `tmux attach`; null/omitted when unknown
+  tmux_target: tmuxTargetSchema.nullable().optional(),
   created_at: z.number(),
 });
 export type SessionRecord = z.infer<typeof sessionRecordSchema>;
@@ -56,6 +66,8 @@ export const machineRecordSchema = z.object({
   last_seen: z.number(),
   status: machineStatusSchema,
   max_sessions: z.number().default(2),
+  // ssh destination for attaching a local terminal to this machine's sessions
+  ssh_host: z.string().nullable().optional(),
   meta: z.object({
     version: z.string(),
     os: z.string(),

@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# chq-open: handler for chq://attach?... links. Opens a terminal attached over ssh to a session.
+# Refuses anything it cannot validate; the launcher argv is an array, never a shell string.
+# Hosts map: ${XDG_CONFIG_HOME:-~/.config}/chq/hosts, lines 'machine=sshtarget' ('#' comments allowed).
+# CHQ_OPEN_DRY_RUN=1 prints the launcher argv one per line and exits 0 without launching.
+set -euo pipefail
+
+usage() { echo "usage: chq-open 'chq://attach?machine=..&kind=tmux|bg&socket=chq|default&target=chq-xxxxxxxx|pane=N&id=<uuid>'" >&2; exit 2; }
+
+die() {
+  echo "chq-open: refused: $*" >&2
+  # Dry runs (tests, verification) must never raise desktop notifications.
+  if [ "${CHQ_OPEN_DRY_RUN:-}" != 1 ] && command -v notify-send >/dev/null 2>&1; then
+    notify-send "chq-open" "Refused: $*" || true
+  fi
+  exit 1
+}
+
+[ "$#" -eq 1 ] || usage
+url="$1"
+
+case "$url" in
+  *%*) die "percent-encoding is not accepted" ;;
+esac
+prefix='chq://attach?'
+[ "${url:0:${#prefix}}" = "$prefix" ] || die "expected chq://attach?<params>"
+query="${url:${#prefix}}"
+[ -n "$query" ] || die "no parameters"
+
+declare -A p=()
+IFS='&' read -r -a pairs <<< "$query"
+for pair in "${pairs[@]}"; do
+  [[ "$pair" =~ ^([a-z]+)=([^=]+)$ ]] || die "malformed parameter"
+  k="${BASH_REMATCH[1]}"
+  v="${BASH_REMATCH[2]}"
+  case "$k" in
+    machine | kind | socket | target | pane | id) ;;
+    *) die "unknown parameter '$k'" ;;
+  esac
+  [ -z "${p[$k]+x}" ] || die "repeated parameter '$k'"
+  [[ "$v" != -* ]] || die "value for '$k' starts with '-'"
+  p[$k]="$v"
+done
+
+machine="${p[machine]:-}"
+kind="${p[kind]:-}"
+[[ "$machine" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die "invalid machine"
+
+# Resolve machine -> ssh target through the local hosts file; unknown machines are refused.
+hosts_file="${XDG_CONFIG_HOME:-$HOME/.config}/chq/hosts"
+[ -r "$hosts_file" ] || die "no hosts file at $hosts_file"
+host=""
+while IFS= read -r line || [ -n "$line" ]; do
+  line="${line%%#*}"
+  [[ "$line" =~ ^[[:space:]]*([^=[:space:]]+)[[:space:]]*=[[:space:]]*([^[:space:]]+)[[:space:]]*$ ]] || continue
+  if [ "${BASH_REMATCH[1]}" = "$machine" ]; then
+    host="${BASH_REMATCH[2]}"
+    break
+  fi
+done < "$hosts_file"
+[ -n "$host" ] || die "machine '$machine' is not in the hosts file"
+[[ "$host" =~ ^[A-Za-z0-9._@-]{1,128}$ ]] || die "invalid ssh target in hosts file"
+[[ "$host" != -* ]] || die "ssh target starts with '-'"
+
+cmd=()
+case "$kind" in
+  tmux)
+    [ -z "${p[id]+x}" ] || die "id is not valid for kind=tmux"
+    socket="${p[socket]:-}"
+    case "$socket" in chq | default) ;; *) die "invalid socket" ;; esac
+    if [ -n "${p[target]+x}" ] && [ -n "${p[pane]+x}" ]; then die "target and pane are mutually exclusive"; fi
+    if [ -n "${p[target]+x}" ]; then
+      [[ "${p[target]}" =~ ^chq-[0-9a-f]{8}(-[0-9a-f]{4})?$ ]] || die "invalid target"
+      sel="${p[target]}"
+      tmux_t="=${p[target]}"
+    elif [ -n "${p[pane]+x}" ]; then
+      [[ "${p[pane]}" =~ ^[0-9]{1,6}$ ]] || die "invalid pane"
+      sel="pane-${p[pane]}"
+      tmux_t="%${p[pane]}"
+    else
+      die "tmux needs target or pane"
+    fi
+    cmd=(ssh -t "$host" tmux)
+    if [ "$socket" = chq ]; then cmd+=(-L chq); fi
+    cmd+=(attach -t "$tmux_t")
+    appid="chq.${machine}.${socket}.${sel}.w"
+    ;;
+  bg)
+    for k in socket target pane; do [ -z "${p[$k]+x}" ] || die "$k is not valid for kind=bg"; done
+    id="${p[id]:-}"
+    [[ "$id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || die "invalid id"
+    # `claude attach` matches the 8-character short id and rejects the full UUID.
+    cmd=(ssh -t "$host" claude attach "${id:0:8}")
+    appid="chq.${machine}.bg.${id}.w"
+    ;;
+  *) die "invalid kind" ;;
+esac
+
+if command -v omarchy-launch-or-focus-tui >/dev/null 2>&1; then
+  launch=(omarchy-launch-or-focus-tui "--app-id=$appid" "${cmd[@]}")
+else
+  launch=(setsid xdg-terminal-exec "--app-id=$appid" -e "${cmd[@]}")
+fi
+
+if [ "${CHQ_OPEN_DRY_RUN:-}" = 1 ]; then
+  printf '%s\n' "${launch[@]}"
+  exit 0
+fi
+exec "${launch[@]}"

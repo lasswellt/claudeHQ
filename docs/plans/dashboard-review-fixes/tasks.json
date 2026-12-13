@@ -1,0 +1,605 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "dashboard-review-fixes",
+  "updated": "2026-12-13T20:04:30Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Text on inset surfaces is readable (Help code blocks, tooltips, snackbars)",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/plugins/vuetify.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q \"'on-surface-variant'\" packages/dashboard/app/plugins/vuetify.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxi typecheck)",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T19:51:36Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"'on-surface-variant'\" packages/dashboard/app/plugins/vuetify.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:30Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxi typecheck)",
+            "exit": 0,
+            "duration_ms": 6745,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:36Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F11. Add 'on-surface-variant': CONSOLE_COLORS.ink to themes.dark.colors next to 'surface-variant'. Nothing else."
+    },
+    {
+      "id": "T-002",
+      "title": "Help hides sections for disabled features and shows the real agent install command",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/help/index.vue",
+        "packages/dashboard/app/pages/index.vue"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'useFeaturesStore' packages/dashboard/app/pages/help/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'install-agent.sh' packages/dashboard/app/pages/help/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -n 'dist/cli.js agent start' packages/dashboard/app/pages/help/index.vue packages/dashboard/app/pages/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxi typecheck)",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T19:51:43Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'useFeaturesStore' packages/dashboard/app/pages/help/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:36Z"
+          },
+          {
+            "cmd": "grep -q 'install-agent.sh' packages/dashboard/app/pages/help/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:37Z"
+          },
+          {
+            "cmd": "! grep -n 'dist/cli.js agent start' packages/dashboard/app/pages/help/index.vue packages/dashboard/app/pages/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:37Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxi typecheck)",
+            "exit": 0,
+            "duration_ms": 6652,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:43Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F12. help/index.vue: give each section (and question where needed) an optional feature key (FeatureKey from stores/features.ts); render only sections whose feature is enabled via useFeaturesStore().isEnabled; drop sections left empty. Replace the agent start instructions ('node dist/cli.js agent start', 'chq agent start') in help/index.vue and pages/index.vue with scripts/install-agent.sh --hub-url ws://<hub>:7700 --machine-id <name> (see MachineCard.vue:71 for the wording already used). Import ref/computed explicitly."
+    },
+    {
+      "id": "T-003",
+      "title": "Machine cards fit a narrow screen and the page shows the real install command",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/machines/index.vue",
+        "packages/dashboard/app/components/machine/MachineCard.vue",
+        "packages/dashboard/app/components/console/Lanes.vue"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'minmax(0, 1fr)' packages/dashboard/app/pages/machines/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'min-width: 0' packages/dashboard/app/components/console/Lanes.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -n 'chq agent start' packages/dashboard/app/pages/machines/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T19:51:45Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'minmax(0, 1fr)' packages/dashboard/app/pages/machines/index.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:43Z"
+          },
+          {
+            "cmd": "grep -q 'min-width: 0' packages/dashboard/app/components/console/Lanes.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:43Z"
+          },
+          {
+            "cmd": "! grep -n 'chq agent start' packages/dashboard/app/pages/machines/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:43Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1836,
+            "tail": "[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m31 passed\u001b[39m\u001b[22m\u001b[90m (31)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m274 passed\u001b[39m\u001b[22m\u001b[90m (274)\u001b[39m\n\u001b[2m   Start at \u001b[22m 14:51:44\n\u001b[2m   Duration \u001b[22m 1.42s\u001b[2m (transform 5.27s, setup 0ms, import 9.41s, tests 1.35s, environment 9.54s)\u001b[22m",
+            "recorded_at": "2026-12-13T19:51:45Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F15 + F12. machines/index.vue: .machines__grid single-column track becomes minmax(0, 1fr); replace 'chq agent start' copy with the install-agent.sh command. MachineCard.vue .mc gets min-width: 0. Lanes.vue: .lanes and .lanes__track get min-width: 0; the track must not overflow its card (overflow: hidden on the lanes container; keep the last tick label inside). No Vuetify, no hex, no radius in console parts."
+    },
+    {
+      "id": "T-004",
+      "title": "Session state readout never says Ended while the session is running; header button reads Attach locally",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/utils/sessionState.ts",
+        "packages/dashboard/app/utils/__tests__/sessionState.test.ts",
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'export function displayState' packages/dashboard/app/utils/sessionState.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'displayState(' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'Attach locally' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"openPanel === 'terminal'\" 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/sessionState.test.ts --reporter=dot)",
+          "timeout": 120
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T19:51:46Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export function displayState' packages/dashboard/app/utils/sessionState.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:45Z"
+          },
+          {
+            "cmd": "grep -q 'displayState(' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:45Z"
+          },
+          {
+            "cmd": "grep -q 'Attach locally' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:45Z"
+          },
+          {
+            "cmd": "grep -q \"openPanel === 'terminal'\" 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T19:51:45Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/sessionState.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 660,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 14:51:46\n\u001b[2m   Duration \u001b[22m 249ms\u001b[2m (transform 24ms, setup 0ms, import 31ms, tests 2ms, environment 140ms)\u001b[22m",
+            "recorded_at": "2026-12-13T19:51:46Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F2 (dashboard backstop) + F10. New pure util sessionState.ts exporting displayState(s: Pick<SessionRecord,'status'|'attention_state'|'agent_status'>): string | null | undefined that returns what [id].vue:167 computes today (attention_state ?? agent_status ?? status) EXCEPT that attention_state 'ended' is ignored while status === 'running' (fall back to agent_status ?? status). Use it in [id].vue where the State readout is derived. Tests: ended+running+agent_status idle -> idle; ended+running no agent_status -> running; ended+completed -> ended; waiting state kept. Also rename the header button text from 'Terminal' to 'Attach locally' and give it an icon different from the Terminal tab; keep the panel key 'terminal' and the expression openPanel === 'terminal' unchanged.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n attention_state packages/dashboard/app",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/utils/stopMode.ts",
+            "verdict": "pattern only: pure util + test"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-006",
+      "title": "A session that comes back to running no longer keeps the Ended state",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/__tests__/dal.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q \"attention_state = CASE\" packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/dal.test.ts --reporter=dot)",
+          "timeout": 180
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T18:27:22Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"attention_state = CASE\" packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:19Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2109,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:22Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/dal.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 717,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m35 passed\u001b[39m\u001b[22m\u001b[90m (35)\u001b[39m\n\u001b[2m   Start at \u001b[22m 13:27:22\n\u001b[2m   Duration \u001b[22m 401ms\u001b[2m (transform 46ms, setup 0ms, import 60ms, tests 269ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-13T18:27:22Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F2. In upsertAgentViewStmt ON CONFLICT add: attention_state = CASE WHEN sessions.status IS NOT 'running' THEN NULL ELSE sessions.attention_state END. Test in dal.test.ts: agent_view row; set attention_state 'ended' + status 'completed' (use the DAL methods the engine uses: setSessionAttentionState, updateSessionStatus); apply a snapshot that lists it again -> status running AND attention_state null. Second test: a running row with attention_state 'waiting_reply' (or any valid waiting state) keeps it across a snapshot. Keep the diff minimal; do not reformat unrelated lines."
+    },
+    {
+      "id": "T-007",
+      "title": "Finished sessions get an end time; old rows are repaired; plain terminal rows stay out of Review",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/attention/engine.ts",
+        "packages/hub/src/migrations/024_session_end_repair.sql",
+        "packages/hub/src/__tests__/session-end-time.test.ts"
+      ],
+      "depends_on": [
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/hub/src/migrations/024_session_end_repair.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'reviewed_at' packages/hub/src/migrations/024_session_end_repair.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"kind IS NOT 'terminal'\" packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T18:27:29Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s packages/hub/src/migrations/024_session_end_repair.sql",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:22Z"
+          },
+          {
+            "cmd": "grep -q 'reviewed_at' packages/hub/src/migrations/024_session_end_repair.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:22Z"
+          },
+          {
+            "cmd": "grep -q \"kind IS NOT 'terminal'\" packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:22Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2109,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:25Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 4481,
+            "tail": "39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m71 passed\u001b[39m\u001b[22m\u001b[90m (71)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m771 passed\u001b[39m\u001b[22m\u001b[90m (771)\u001b[39m\n\u001b[2m   Start at \u001b[22m 13:27:25\n\u001b[2m   Duration \u001b[22m 4.14s\u001b[2m (transform 3.47s, setup 0ms, import 13.14s, tests 20.22s, environment 10ms)\u001b[22m",
+            "recorded_at": "2026-12-13T18:27:29Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F3 + F4 + one-off repairs. (1) dal.updateSessionStatus (or a sibling used by the engine): when the new status is completed, failed or cancelled also set ended_at = COALESCE(ended_at, <now or event time>); never set ended_at for running. Check every caller of updateSessionStatus so nothing regresses. (2) Migration 024_session_end_repair.sql, three statements: (a) UPDATE sessions SET attention_state = NULL WHERE status = 'running' AND attention_state = 'ended'; (b) rows with status in (completed, failed, cancelled) and ended_at IS NULL get ended_at = COALESCE(last_activity_at, started_at, created_at), AND, so the backfill does not flood the Review page, reviewed_at = COALESCE(reviewed_at, that same value) for exactly those backfilled rows (do both in one UPDATE); (c) nothing else. Check the real column names in earlier migrations first. (3) listFinishedUnreviewed excludes kind = 'terminal' (kind IS NOT 'terminal', NULL kinds stay). New test file session-end-time.test.ts using initDatabase(':memory:') + createDAL: completing a session sets ended_at; completing twice keeps the first ended_at; a completed terminal row is not in listFinishedUnreviewed while a completed interactive row is; migration effect: insert bad rows with raw SQL BEFORE-state is not possible after migrations run, so instead read the migration file and exec it against seeded rows to prove (a) and (b) including reviewed_at. Parameterized SQL only in code.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n ended_at packages/hub/src",
+        "candidates": [
+          {
+            "path": "packages/hub/src/migrations/023_attach_target.sql",
+            "verdict": "pattern only"
+          },
+          {
+            "path": "packages/hub/src/__tests__/hook-machine-move.test.ts",
+            "verdict": "pattern for a focused hub test file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "Cost by Machine shows machine names",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/costs.ts",
+        "packages/dashboard/app/pages/costs/index.vue"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'COALESCE(m.display_name, m.id)' packages/hub/src/routes/costs.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T18:27:36Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'COALESCE(m.display_name, m.id)' packages/hub/src/routes/costs.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:29Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2144,
+            "tail": "",
+            "recorded_at": "2026-12-13T18:27:31Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 4387,
+            "tail": "[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m71 passed\u001b[39m\u001b[22m\u001b[90m (71)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m771 passed\u001b[39m\u001b[22m\u001b[90m (771)\u001b[39m\n\u001b[2m   Start at \u001b[22m 13:27:32\n\u001b[2m   Duration \u001b[22m 4.05s\u001b[2m (transform 3.40s, setup 0ms, import 12.99s, tests 19.96s, environment 8ms)\u001b[22m",
+            "recorded_at": "2026-12-13T18:27:36Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F14. routes/costs.ts by-machine query: COALESCE(m.display_name, m.id) AS machine_name (also return machine_id if not already). costs/index.vue: key the machine list on machine_id (and the repo list on its id), add the field to the local interface; no other change."
+    },
+    {
+      "id": "T-005",
+      "title": "Session page fits the window: the active pane fills the space left and the input row is visible on load, desktop and mobile",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/components/session/ConversationPanel.vue",
+        "packages/dashboard/app/composables/useTerminal.ts"
+      ],
+      "depends_on": [
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q '100dvh' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'height: 500px|max-height: 500px' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -n 'max-height: 60vh' packages/dashboard/app/components/session/ConversationPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'min-height: 0' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxi typecheck)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-12-13T20:04:30Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q '100dvh' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-13T20:04:22Z"
+          },
+          {
+            "cmd": "! grep -nE 'height: 500px|max-height: 500px' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T20:04:22Z"
+          },
+          {
+            "cmd": "! grep -n 'max-height: 60vh' packages/dashboard/app/components/session/ConversationPanel.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-13T20:04:22Z"
+          },
+          {
+            "cmd": "grep -q 'min-height: 0' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-13T20:04:22Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxi typecheck)",
+            "exit": 0,
+            "duration_ms": 6524,
+            "tail": "",
+            "recorded_at": "2026-12-13T20:04:29Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1831,
+            "tail": "[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m31 passed\u001b[39m\u001b[22m\u001b[90m (31)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m274 passed\u001b[39m\u001b[22m\u001b[90m (274)\u001b[39m\n\u001b[2m   Start at \u001b[22m 15:04:29\n\u001b[2m   Duration \u001b[22m 1.41s\u001b[2m (transform 3.95s, setup 0ms, import 8.82s, tests 1.13s, environment 9.70s)\u001b[22m",
+            "recorded_at": "2026-12-13T20:04:30Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "Research F1 (read it in docs/_research/2026-12-13_dashboard-review-fixes.md). The session page becomes a flex column exactly as tall as the visible window: height uses 100dvh minus the top bar (and minus the mobile bottom nav; see layouts/default.vue for both heights and how it pads <main>; prefer CSS variables or existing layout classes over magic numbers). Header, readouts, notices and the prompt card keep natural height (flex: 0 0 auto); the tab card / ConversationPanel gets flex: 1 1 auto; min-height: 0 and its body scrolls inside; reply forms, the attach bar, TerminalKeyBar and the terminal input row stay at the bottom of the column, visible without scrolling. Remove the fixed sizes: components/session/ConversationPanel.vue max-height 60vh, .terminal-wrapper height 500px, the events tab inline min/max-height 500px (move the inline style to a class). Give the pane a 240px min-height so very short windows scroll the page instead of crushing it. v-window / v-window-item need height: 100% (and flex) so the fill reaches the terminal; xterm must still re-fit (the ResizeObserver in useTerminal.ts stays). useTerminal.ts has a mobile visualViewport height routine (around line 78): keep it working with the new layout (it must not fight the flex sizing; with the on-screen keyboard open the terminal should still shrink to the visible area). Must work for view-only sessions (ConversationPanel + continue form) and attachable ones (tabs). Layout only, no behaviour change. All existing dashboard tests must pass."
+    }
+  ]
+}

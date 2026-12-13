@@ -6,6 +6,8 @@ export {
   type MachineStatus,
   type QueueTask,
   type NotificationRecord,
+  type TmuxTarget,
+  tmuxTargetSchema,
   sessionRecordSchema,
   sessionStatusSchema,
   machineRecordSchema,

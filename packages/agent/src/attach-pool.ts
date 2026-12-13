@@ -55,6 +55,13 @@ export class AttachPool extends EventEmitter {
     super();
   }
 
+  /** Pids of every live attach PTY (dashboard attaches and reply attaches). */
+  pids(): number[] {
+    return [...this.sessions.keys()]
+      .map((id) => this.pid(id))
+      .filter((p): p is number => p !== undefined);
+  }
+
   has(sessionId: string): boolean {
     return this.sessions.has(sessionId);
   }

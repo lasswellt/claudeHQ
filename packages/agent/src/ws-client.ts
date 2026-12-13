@@ -16,7 +16,25 @@ export interface WsClientOptions {
   os: string;
   heartbeatIntervalMs?: number;
   agentToken?: string;
+  sshHost?: string;
   onMessage: (msg: HubToAgentMessage) => void;
+}
+
+/** Same shape the hub accepts for `sshHost` in agent:register (see agentRegisterSchema). */
+const SSH_HOST_PATTERN = /^[A-Za-z0-9._@-]{1,128}$/;
+
+export function buildRegisterMessage(
+  opts: Pick<WsClientOptions, 'machineId' | 'version' | 'maxSessions' | 'os' | 'sshHost'>,
+): Extract<AgentToHubMessage, { type: 'agent:register' }> {
+  return {
+    type: 'agent:register',
+    machineId: opts.machineId,
+    version: opts.version,
+    maxSessions: opts.maxSessions,
+    os: opts.os,
+    // An ssh host the protocol would reject (odd hostname characters) is left out, so registration still succeeds.
+    ...(opts.sshHost && SSH_HOST_PATTERN.test(opts.sshHost) ? { sshHost: opts.sshHost } : {}),
+  };
 }
 
 export class WsClient extends EventEmitter {
@@ -53,13 +71,7 @@ export class WsClient extends EventEmitter {
       this.setState('connected');
 
       // Send registration
-      this.send({
-        type: 'agent:register',
-        machineId: this.options.machineId,
-        version: this.options.version,
-        maxSessions: this.options.maxSessions,
-        os: this.options.os,
-      });
+      this.send(buildRegisterMessage(this.options));
 
       // Start heartbeat
       this.startHeartbeat();

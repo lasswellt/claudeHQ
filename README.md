@@ -134,6 +134,26 @@ node dist/cli.js agent start
 
 The agent connects to the Hub, registers, and starts sending heartbeats. You should see the machine appear in the dashboard. On start it also adds claudeHQ HTTP hooks to `~/.claude/settings.json`; the hook token is referenced as `$CHQ_HOOK_TOKEN`, never written to the file, so every Claude process on the machine needs `CHQ_HOOK_TOKEN` and `CHQ_MACHINE_ID` in its environment. For a long-running install use [`scripts/install-agent.sh`](#option-d-unraid-hub--devbox-agent), which handles that.
 
+## Open a session in your own terminal
+
+The session page has a **Terminal** button. It shows the `ssh ... tmux attach` command with a Copy button, an editable ssh host, and an **Open in terminal** link (a `chq://attach?...` URL). To make that link work on your laptop (Linux desktop with `xdg-utils`), install the handler from a clone of this repo:
+
+```bash
+scripts/install-desktop-handler.sh --host devbox=me@devbox.lan
+```
+
+This copies `chq-open` to `~/.local/bin`, registers `~/.local/share/applications/chq-open.desktop` as the `x-scheme-handler/chq` default, and never touches `/usr` or `~/.config/hypr`. Re-running is safe.
+
+`~/.config/chq/hosts` maps the machine id shown in the dashboard to an ssh target, one `machine=ssh-target` per line (`#` comments allowed). `--host` adds or replaces a line; a machine that is not listed is refused, as is any link the handler cannot validate. Check a link without launching anything with `CHQ_OPEN_DRY_RUN=1 ~/.local/bin/chq-open '<link>'`.
+
+The first time you click the link, Chrome asks whether to open `chq-open`; tick **Always allow** so later clicks go straight through.
+
+To remove the handler (the hosts file is kept):
+
+```bash
+scripts/install-desktop-handler.sh --uninstall
+```
+
 ## Docker Deployment
 
 ### Option A: Docker on a Linux Server or VM
