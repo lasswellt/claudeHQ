@@ -37,7 +37,7 @@ interface TmuxParts {
 function tmuxParts(target: TmuxTarget): TmuxParts | null {
   if (CHQ_NAME_RE.test(target.session)) return { socket: target.socket, name: target.session, paneNum: null };
   const m = PANE_RE.exec(target.pane);
-  return m ? { socket: target.socket, name: null, paneNum: m[1] } : null;
+  return m?.[1] ? { socket: target.socket, name: null, paneNum: m[1] ?? null } : null;
 }
 
 export function buildAttachCommand(session: AttachSession, host: string): string | null {
