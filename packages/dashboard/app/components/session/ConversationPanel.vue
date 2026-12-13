@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { TranscriptMessage } from '@chq/shared/browser';
 import ConsoleConversation from '../console/Conversation.vue';
 import { useSessionsStore } from '../../stores/sessions';
@@ -65,7 +65,30 @@ watch(
   { immediate: true },
 );
 
-onBeforeUnmount(stopPolling);
+// The box is sized by the page (window height, tab shown, on-screen keyboard). When it was showing
+// the newest message, keep showing it after the box changes size.
+let pinned = true;
+let boxObserver: ResizeObserver | null = null;
+
+function onScroll(): void {
+  const el = scrollRef.value;
+  if (el && el.clientHeight > 0) pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+}
+
+onMounted(() => {
+  const el = scrollRef.value;
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  boxObserver = new ResizeObserver(() => {
+    if (pinned && el.clientHeight > 0) el.scrollTop = el.scrollHeight;
+  });
+  boxObserver.observe(el);
+});
+
+onBeforeUnmount(() => {
+  stopPolling();
+  boxObserver?.disconnect();
+  boxObserver = null;
+});
 
 defineExpose({ refresh: load });
 </script>
@@ -84,7 +107,7 @@ defineExpose({ refresh: load });
         Refresh
       </button>
     </div>
-    <div ref="scrollRef" class="conversation-panel__scroll">
+    <div ref="scrollRef" class="conversation-panel__scroll" @scroll.passive="onScroll">
       <ConsoleConversation
         :messages="messages"
         :loading="loading"
@@ -98,11 +121,12 @@ defineExpose({ refresh: load });
 </template>
 
 <style scoped>
+/* In a flex column the panel takes the spare height and never shrinks below its content; the
+   message list is the only part that scrolls and sets the minimum. */
 .conversation-panel {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
   min-width: 0;
   padding: 12px 16px;
   border: 1px solid rgb(var(--v-border-color));
@@ -135,8 +159,8 @@ defineExpose({ refresh: load });
   cursor: default;
 }
 .conversation-panel__scroll {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 160px;
   margin: 12px 0;
   overflow-y: auto;
   overflow-x: hidden;

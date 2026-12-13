@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useDisplay } from 'vuetify';
 import ConversationPanel from '../../components/session/ConversationPanel.vue';
 import type { StatusTone } from '../../components/console/StatusWord.vue';
 import type { ReadoutItem } from '../../components/console/Readout.vue';
@@ -17,10 +16,19 @@ import { useApprovalsStore } from '../../stores/approvals';
 import { formatElapsed } from '../../utils/elapsed';
 import { attachKind } from '../../utils/attachCommand';
 import { useMachinesStore } from '../../stores/machines';
+import { useFillViewport } from '../../composables/useFillViewport';
 
 definePageMeta({ layout: 'default' });
 
-const { mdAndUp } = useDisplay();
+// The page root fills the visible window: one pane takes the spare height, the rest keep theirs.
+const pageRef = ref<HTMLElement | null>(null);
+const { height: fillHeight } = useFillViewport(pageRef);
+// Short windows free space by making the secondary rows compact, not by crushing the pane.
+const COMPACT_BELOW_PX = 720;
+const TIGHT_BELOW_PX = 640;
+const compact = computed(() => fillHeight.value !== null && fillHeight.value < COMPACT_BELOW_PX);
+const tight = computed(() => fillHeight.value !== null && fillHeight.value < TIGHT_BELOW_PX);
+
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
@@ -317,10 +325,14 @@ async function resumeSession(): Promise<void> {
 </script>
 
 <template>
-  <div :class="['session-page', mdAndUp ? 'session-page--wide' : 'session-page--narrow']">
-    <div class="d-flex flex-wrap align-center ga-2 ga-sm-3 mb-4">
+  <div
+    ref="pageRef"
+    data-fill-viewport
+    :class="['session-page', { 'session-page--compact': compact, 'session-page--tight': tight }]"
+  >
+    <div class="d-flex flex-wrap align-center ga-2 ga-sm-3">
       <v-btn icon="mdi-arrow-left" variant="text" aria-label="Back" @click="router.back()" />
-      <h1 class="text-h5 font-weight-bold">Session</h1>
+      <h1 class="session-page__title">Session</h1>
       <v-chip v-if="session" :color="statusColor[session.status] ?? 'default'" size="small">
         {{ session.status }}
       </v-chip>
@@ -364,9 +376,33 @@ async function resumeSession(): Promise<void> {
       </div>
     </div>
 
-    <ConsoleReadout v-if="session" :items="readoutItems" class="mb-4" />
+    <!-- State readout and prompt/machine/directory. On short windows the details become one
+         truncated line (focus the prompt to read it all) and, when wide enough, share the row. -->
+    <div v-if="session" class="session-facts">
+      <ConsoleReadout :items="readoutItems" class="session-readout" />
+      <section class="session-meta" aria-label="Session details">
+        <div class="session-meta__item session-meta__item--prompt">
+          <div class="session-meta__label">Prompt</div>
+          <div
+            class="session-meta__value session-meta__value--prompt"
+            tabindex="0"
+            :title="session.prompt"
+          >
+            {{ session.prompt }}
+          </div>
+        </div>
+        <div class="session-meta__item session-meta__item--machine">
+          <div class="session-meta__label">Machine</div>
+          <div class="session-meta__value">{{ session.machine_id }}</div>
+        </div>
+        <div class="session-meta__item session-meta__item--cwd">
+          <div class="session-meta__label">Directory</div>
+          <div class="session-meta__value" :title="session.cwd">{{ session.cwd }}</div>
+        </div>
+      </section>
+    </div>
 
-    <div class="mb-4" @keydown.esc="closePanel">
+    <div v-if="openPanel" @keydown.esc="closePanel">
       <ConsoleConfirmStrip
         v-if="openPanel === 'stop'"
         message="Stop this session? The process is ended and cannot be resumed."
@@ -415,7 +451,6 @@ async function resumeSession(): Promise<void> {
       type="error"
       variant="tonal"
       closable
-      class="mb-4"
       @click:close="actionError = null"
     >
       {{ actionError }}
@@ -426,62 +461,46 @@ async function resumeSession(): Promise<void> {
     </v-alert>
 
     <template v-else-if="session">
-      <p v-if="viewOnly" class="view-notice">
-        This session is running in a terminal on {{ session.machine_id }}. You can read it here. To
-        control it from claudeHQ, type /bg in that terminal, or continue it below as a background
-        copy.
-      </p>
-      <div v-if="viewOnly" class="mb-4 rehost-block">
-        <ConsoleConfirmStrip
-          v-if="rehostStep === 'confirm'"
-          message="Restart this session in claudeHQ? The conversation is kept. A running tool call and background shells are not."
-          cancel-label="Cancel"
-          confirm-label="Restart in claudeHQ"
-          :busy="rehosting"
-          @cancel="rehostStep = 'idle'"
-          @confirm="performRehost(false)"
-        />
-        <ConsoleConfirmStrip
-          v-else-if="rehostStep === 'interrupt'"
-          message="This session is working. Restarting interrupts the running turn."
-          cancel-label="Cancel"
-          confirm-label="Interrupt the running turn"
-          :busy="rehosting"
-          @cancel="rehostStep = 'idle'"
-          @confirm="performRehost(true)"
-        />
-        <v-btn v-else :disabled="rehosting" @click="rehostStep = 'confirm'">
-          {{ rehosting ? 'Restarting…' : 'Restart in claudeHQ' }}
-        </v-btn>
-        <p v-if="rehosting" class="view-notice" role="status">Restarting…</p>
-        <p v-if="rehostError" class="continue-form__error" role="alert">{{ rehostError }}</p>
+      <div v-if="viewOnly" :class="['view-banner', { 'view-banner--open': rehostStep !== 'idle' }]">
+        <p class="view-notice view-banner__text" :tabindex="tight ? 0 : undefined">
+          This session is running in a terminal on {{ session.machine_id }}. You can read it here.
+          To control it from claudeHQ, type /bg in that terminal, or continue it below as a
+          background copy.
+        </p>
+        <div :class="['rehost-block', { 'rehost-block--open': rehostStep !== 'idle' }]">
+          <ConsoleConfirmStrip
+            v-if="rehostStep === 'confirm'"
+            message="Restart this session in claudeHQ? The conversation is kept. A running tool call and background shells are not."
+            cancel-label="Cancel"
+            confirm-label="Restart in claudeHQ"
+            :busy="rehosting"
+            @cancel="rehostStep = 'idle'"
+            @confirm="performRehost(false)"
+          />
+          <ConsoleConfirmStrip
+            v-else-if="rehostStep === 'interrupt'"
+            message="This session is working. Restarting interrupts the running turn."
+            cancel-label="Cancel"
+            confirm-label="Interrupt the running turn"
+            :busy="rehosting"
+            @cancel="rehostStep = 'idle'"
+            @confirm="performRehost(true)"
+          />
+          <v-btn v-else :disabled="rehosting" @click="rehostStep = 'confirm'">
+            {{ rehosting ? 'Restarting…' : 'Restart in claudeHQ' }}
+          </v-btn>
+          <p v-if="rehosting" class="view-notice rehost-block__status" role="status">Restarting…</p>
+          <p v-if="rehostError" class="continue-form__error rehost-block__status" role="alert">
+            {{ rehostError }}
+          </p>
+        </div>
       </div>
-
-      <!-- Metadata -->
-      <v-card class="mb-4">
-        <v-card-text>
-          <v-row dense>
-            <v-col cols="12" sm="6" class="min-w-0">
-              <div class="text-caption text-medium-emphasis">Prompt</div>
-              <div class="text-break">{{ session.prompt }}</div>
-            </v-col>
-            <v-col cols="6" sm="3" class="min-w-0">
-              <div class="text-caption text-medium-emphasis">Machine</div>
-              <div class="text-truncate">{{ session.machine_id }}</div>
-            </v-col>
-            <v-col cols="6" sm="3" class="min-w-0">
-              <div class="text-caption text-medium-emphasis">Directory</div>
-              <div class="text-truncate" :title="session.cwd">{{ session.cwd }}</div>
-            </v-col>
-          </v-row>
-        </v-card-text>
-      </v-card>
 
       <ConversationPanel
         v-if="viewOnly"
         ref="conversationRef"
         :session-id="sessionId"
-        class="session-fill mb-4"
+        class="session-fill"
       >
         <form class="continue-form" @submit.prevent="continueAsCopy">
           <label class="continue-form__label" for="continue-text"
@@ -493,7 +512,6 @@ async function resumeSession(): Promise<void> {
             class="continue-form__input"
             rows="2"
           />
-          <p v-if="continueError" class="continue-form__error" role="alert">{{ continueError }}</p>
           <button
             type="submit"
             class="continue-form__submit"
@@ -501,7 +519,8 @@ async function resumeSession(): Promise<void> {
           >
             Send and continue
           </button>
-          <p class="continue-form__hint">
+          <p v-if="continueError" class="continue-form__error" role="alert">{{ continueError }}</p>
+          <p class="continue-form__hint" :tabindex="tight ? 0 : undefined">
             The terminal session is not changed. The copy continues from the same conversation in
             the same directory.
           </p>
@@ -509,7 +528,7 @@ async function resumeSession(): Promise<void> {
       </ConversationPanel>
 
       <!-- Terminal / Events tabs -->
-      <v-card v-if="!viewOnly" class="session-fill session-card mb-4">
+      <v-card v-if="!viewOnly" class="session-fill session-card">
         <v-tabs v-model="activeTab" density="compact">
           <v-tab v-if="hasConversationTab" value="conversation">
             <v-icon start>mdi-message-text</v-icon>
@@ -533,7 +552,7 @@ async function resumeSession(): Promise<void> {
                0x0. v-window mounts this item on first show and keeps it, so tab switches never
                re-attach; a phone that opens on Conversation attaches only when it opens the terminal. -->
           <v-window-item value="terminal" class="session-item">
-            <div class="terminal-wrapper" data-terminal-wrapper :data-reserve="viewOnly ? 0 : 150">
+            <div class="terminal-wrapper">
               <TerminalView
                 ref="terminalRef"
                 :session-id="sessionId"
@@ -576,7 +595,6 @@ async function resumeSession(): Promise<void> {
         :approval="pendingApproval"
         :busy="approvalBusy"
         :error="approvalError"
-        class="mb-4"
         @approve="(remember: boolean) => decideApproval('approve', remember)"
         @deny="decideApproval('deny')"
       />
@@ -592,56 +610,100 @@ async function resumeSession(): Promise<void> {
 </template>
 
 <style scoped>
-.view-notice {
-  margin: 0 0 16px;
-  font-size: 13px;
-  color: rgb(var(--v-theme-text-mid));
-  overflow-wrap: anywhere;
-}
-.continue-form__submit:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.continue-form {
+/* Page column. useFillViewport measures the height left in the visible window and writes
+   --fill-height; the column is at least that tall and one pane (.session-fill) takes the spare
+   height. Nothing in the column shrinks below its content, so a window too short for the minimum
+   scrolls the page instead of clipping. 100dvh only covers the frame before the first measure. */
+.session-page {
   display: flex;
   flex-direction: column;
+  gap: 16px;
+  min-height: var(--fill-height, 100dvh);
+  margin-bottom: var(--fill-inset, 0px);
+}
+.session-page--compact {
+  gap: 12px;
+}
+.session-page--tight {
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid rgb(var(--v-border-color));
 }
-.continue-form__label {
-  font-size: 14px;
+.session-page > * {
+  flex: 0 0 auto;
+  min-width: 0;
 }
-.continue-form__input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid rgb(var(--v-border-color));
-  background: rgb(var(--v-theme-background));
-  color: inherit;
-  font-family: inherit;
-  font-size: 16px;
-  resize: vertical;
+.session-page > .session-fill {
+  flex: 1 0 auto;
 }
-.continue-form__submit {
-  min-height: 44px;
-  padding: 0 16px;
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
-  align-self: flex-start;
-  border-color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-primary));
+.session-facts {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
 }
-.continue-form__error {
+.session-facts > * {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+/* Explicit size and no margin: the browser's default h1 margins made this row twice as tall. */
+.session-page__title {
   margin: 0;
-  color: rgb(var(--v-theme-error));
-  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
 }
-.continue-form__hint {
-  margin: 0;
-  font-size: 13px;
-  color: rgb(var(--v-theme-text-mid));
+
+/* Tab card: .v-card and .v-window are overflow:hidden, so their automatic flex minimum is 0. Every
+   level grows but never shrinks (flex: 1 0 auto); the content-based minimum comes from the innermost
+   pane (flex: 1 1 0 with a min-height), which is the only box whose content scrolls. */
+.session-card {
+  display: flex;
+  flex-direction: column;
+}
+.session-card > * {
+  flex: 0 0 auto;
+}
+.session-card > .session-window {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.session-window :deep(.v-window__container) {
+  flex: 1 0 auto;
+}
+/* height: 100% only resolves while v-window pins the container height for a tab transition; it
+   keeps the leaving (absolutely positioned) item, and the terminal in it, at full size. */
+.session-item {
+  flex: 1 0 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.terminal-wrapper {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 160px;
+  max-width: 100%;
+}
+/* Absolute fill, not percentages: a percentage height would not resolve against a flexed,
+   auto-height parent, and while the tab is hidden (display: none) xterm's fit addon reads a
+   computed "100%" as 100px and shrinks the terminal to a few rows. With auto it skips the fit. */
+.terminal-wrapper :deep(.terminal-wrap),
+.terminal-wrapper :deep(.terminal-container) {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.terminal-wrapper :deep(.terminal-container) {
+  min-height: 0;
+}
+.events-pane {
+  flex: 1 1 0;
+  min-height: 160px;
+  overflow-y: auto;
+}
+.attach-bar,
+.session-item > .terminal-keybar {
+  flex: 0 0 auto;
 }
 .attach-bar {
   display: flex;
@@ -667,73 +729,255 @@ async function resumeSession(): Promise<void> {
   opacity: 0.5;
   cursor: default;
 }
+
+/* View-only notice and its restart action share a row when there is room. */
+.view-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.view-notice {
+  margin: 0;
+  font-size: 13px;
+  color: rgb(var(--v-theme-text-mid));
+  overflow-wrap: anywhere;
+}
+.view-banner__text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.rehost-block {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.rehost-block--open {
+  flex: 1 1 100%;
+}
+.rehost-block__status {
+  margin-top: 8px;
+}
+
+/* Prompt / machine / directory */
+.session-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: rgb(var(--v-theme-surface));
+}
+.session-meta__item {
+  min-width: 0;
+}
+.session-meta__label {
+  font-size: 12px;
+  color: rgb(var(--v-theme-text-mid));
+}
+.session-meta__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-meta__value--prompt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.session-meta__value--prompt:focus {
+  display: block;
+}
+.session-page--compact .session-meta {
+  display: flex;
+  align-items: baseline;
+  padding: 6px 12px;
+}
+.session-page--compact .session-meta__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.session-page--compact .session-meta__item--prompt {
+  flex: 1 1 0;
+}
+.session-page--compact .session-meta__item--cwd {
+  flex: 0 1 auto;
+  max-width: 40%;
+}
+/* The readout above already shows the machine. */
+.session-page--compact .session-meta__item--machine {
+  display: none;
+}
+.session-page--compact .session-meta__value--prompt:not(:focus) {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Readout: label and value on one line on short windows; a single scrolling line when tight. */
+.session-page--compact .session-readout {
+  gap: 4px 24px;
+}
+.session-page--compact .session-readout :deep(.readout__item) {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+.session-page--compact .session-readout :deep(.readout__value) {
+  font-size: 14px;
+  font-weight: 400;
+}
+.session-page--tight .session-readout {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.session-page--tight .session-readout :deep(.readout__item) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Tight windows: explanatory text is cut short until it is focused (tap or Tab), the notice sits
+   beside its button, and the conversation panel loses some padding. */
+.session-page--tight .view-banner:not(.view-banner--open) {
+  flex-wrap: nowrap;
+}
+.session-page--tight .view-banner__text {
+  flex-basis: 0;
+}
+.session-page--tight .view-banner:has(.view-banner__text:focus) {
+  flex-wrap: wrap;
+}
+.session-page--tight .view-banner__text:focus {
+  flex-basis: 100%;
+}
+.session-page--tight .view-banner__text:not(:focus) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.session-page--tight .continue-form__hint:not(:focus) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-page--tight :deep(.conversation-panel) {
+  padding: 8px 12px;
+}
+.session-page--tight :deep(.conversation-panel__scroll) {
+  margin: 8px 0;
+}
+
+/* Continue form: the send button sits beside the text box when there is room. */
+.continue-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(var(--v-border-color));
+}
+.continue-form__label,
+.continue-form__error,
+.continue-form__hint {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.continue-form__label {
+  font-size: 14px;
+}
+.continue-form__input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: rgb(var(--v-theme-background));
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.continue-form__submit {
+  min-height: 44px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  align-self: end;
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+.continue-form__submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.continue-form__error {
+  margin: 0;
+  color: rgb(var(--v-theme-error));
+  overflow-wrap: anywhere;
+}
+.continue-form__hint {
+  margin: 0;
+  font-size: 13px;
+  color: rgb(var(--v-theme-text-mid));
+}
+.session-page--tight .continue-form {
+  gap: 6px;
+  padding-top: 8px;
+}
+.session-page--tight .continue-form__input {
+  height: 44px;
+}
+
 .resume-panel {
   padding: 12px 16px;
   border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-surface));
 }
-.min-w-0 {
-  min-width: 0;
+
+/* Tight and wide: readout and details share one row. */
+@media (min-width: 960px) {
+  .session-page--tight .session-facts {
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+  }
+  .session-page--tight .session-facts > .session-readout {
+    flex: 0 1 auto;
+  }
+  .session-page--tight .session-facts > .session-meta {
+    flex: 1 1 0;
+    min-width: 35%;
+  }
 }
-/* The page is a flex column exactly as tall as the visible window: 100dvh minus the layout chrome
-   (status strip, content padding, plus top bar and bottom nav on narrow screens). */
-.session-page {
-  --session-chrome: calc(44px + 48px);
-  display: flex;
-  flex-direction: column;
-  height: calc(100dvh - var(--session-chrome));
-}
-.session-page--narrow {
-  --session-chrome: calc(44px + 44px + 12px + 56px + env(safe-area-inset-bottom) + 16px);
-}
-.session-page > * {
-  flex: 0 0 auto;
-}
-.session-page > .session-fill {
-  flex: 1 1 auto;
-  min-height: 240px;
-}
-.session-card {
-  display: flex;
-  flex-direction: column;
-}
-.session-card > * {
-  flex: 0 0 auto;
-}
-.session-card > .session-window {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.session-window :deep(.v-window__container) {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.session-item {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.session-item > * {
-  flex: 0 0 auto;
-}
-.events-pane {
-  flex: 1 1 0 !important;
-  min-height: 0;
-  overflow-y: auto;
-}
-.terminal-wrapper {
-  flex: 1 1 0 !important;
-  min-height: 240px;
-  max-width: 100%;
-}
-.terminal-wrapper :deep(.terminal-container) {
-  min-height: 0;
+
+@media (max-width: 599px) {
+  .session-meta {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .session-meta__item--prompt {
+    grid-column: 1 / -1;
+  }
+  .continue-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .continue-form__submit {
+    justify-self: start;
+  }
+  /* Both attach buttons on one row at phone width. */
+  .attach-bar {
+    padding: 8px;
+  }
+  .attach-bar__btn {
+    padding: 0 10px;
+    font-size: 14px;
+  }
 }
 </style>
