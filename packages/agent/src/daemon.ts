@@ -24,6 +24,7 @@ import {
   findPaneForPid,
   tmuxPaneSessionId,
   tmuxAttachCommand,
+  tmuxTargetOf,
   listTmuxClients,
   type TmuxPane,
 } from './tmux.js';
@@ -704,6 +705,7 @@ export class Daemon {
         attachable: pane !== null || s.kind !== 'interactive',
         state: s.state ?? undefined,
         waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
+        ...(pane ? { tmux: tmuxTargetOf(pane) } : {}),
         };
       });
       const bgIds = new Set(sessions.map((x) => x.sessionId));
@@ -739,6 +741,7 @@ export class Daemon {
           startedAt,
           pid: pane.panePid,
           attachable: true,
+          tmux: tmuxTargetOf(pane),
         });
       }
       for (const id of this.tmuxFirstSeen.keys()) if (!seen.has(id)) this.tmuxFirstSeen.delete(id);

@@ -7,6 +7,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import type { AgentViewSessionInfo } from '@chq/shared';
 
 /** The user's own tmux server ('default') and the one claudeHQ owns (`-L chq`). */
 export const TMUX_SOCKETS = ['default', 'chq'] as const;
@@ -25,6 +26,18 @@ export interface TmuxPane {
   active: boolean;
   /** session creation time, epoch milliseconds (0 when unknown) */
   createdAt: number;
+}
+
+/** Where a session lives in tmux, as reported to the hub (session name capped to the protocol limit). */
+export type TmuxTargetInfo = NonNullable<AgentViewSessionInfo['tmux']>;
+
+/**
+ * Builds the protocol tmux target for a pane.
+ * @param pane - the pane the session runs in
+ * @returns socket, session name and pane id
+ */
+export function tmuxTargetOf(pane: Pick<TmuxPane, 'socket' | 'sessionName' | 'paneId'>): TmuxTargetInfo {
+  return { socket: pane.socket, session: pane.sessionName.slice(0, 128), pane: pane.paneId };
 }
 
 const PANE_ID_PATTERN = /^%\d+$/;

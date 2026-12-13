@@ -8,6 +8,7 @@ import {
   findPaneForPid,
   tmuxAttachCommand,
   tmuxFitCommand,
+  tmuxTargetOf,
   parseTmuxClients,
   type TmuxPane,
 } from '../tmux.js';
@@ -123,6 +124,20 @@ describe('tmuxAttachCommand options', () => {
     expect(tmuxAttachCommand(pane({ socket: 'chq', paneId: '%2' }), { ignoreSize: true }).args).toEqual(
       ['-L', 'chq', 'attach-session', '-f', 'ignore-size', '-t', '%2'],
     );
+  });
+});
+
+describe('tmuxTargetOf', () => {
+  it('maps a pane to socket, session and pane id', () => {
+    expect(tmuxTargetOf(pane({ socket: 'chq', sessionName: 'dev', paneId: '%7' }))).toEqual({
+      socket: 'chq',
+      session: 'dev',
+      pane: '%7',
+    });
+  });
+
+  it('caps the session name at the protocol limit', () => {
+    expect(tmuxTargetOf(pane({ sessionName: 'x'.repeat(200) })).session).toHaveLength(128);
   });
 });
 
