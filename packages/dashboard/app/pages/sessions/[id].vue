@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import ConversationPanel from '../../components/session/ConversationPanel.vue';
 import type { StatusTone } from '../../components/console/StatusWord.vue';
 import type { ReadoutItem } from '../../components/console/Readout.vue';
@@ -19,6 +20,7 @@ import { useMachinesStore } from '../../stores/machines';
 
 definePageMeta({ layout: 'default' });
 
+const { mdAndUp } = useDisplay();
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
@@ -315,7 +317,7 @@ async function resumeSession(): Promise<void> {
 </script>
 
 <template>
-  <div>
+  <div :class="['session-page', mdAndUp ? 'session-page--wide' : 'session-page--narrow']">
     <div class="d-flex flex-wrap align-center ga-2 ga-sm-3 mb-4">
       <v-btn icon="mdi-arrow-left" variant="text" aria-label="Back" @click="router.back()" />
       <h1 class="text-h5 font-weight-bold">Session</h1>
@@ -475,7 +477,12 @@ async function resumeSession(): Promise<void> {
         </v-card-text>
       </v-card>
 
-      <ConversationPanel v-if="viewOnly" ref="conversationRef" :session-id="sessionId" class="mb-4">
+      <ConversationPanel
+        v-if="viewOnly"
+        ref="conversationRef"
+        :session-id="sessionId"
+        class="session-fill mb-4"
+      >
         <form class="continue-form" @submit.prevent="continueAsCopy">
           <label class="continue-form__label" for="continue-text"
             >Continue as a background copy</label
@@ -502,7 +509,7 @@ async function resumeSession(): Promise<void> {
       </ConversationPanel>
 
       <!-- Terminal / Events tabs -->
-      <v-card v-if="!viewOnly" class="mb-4">
+      <v-card v-if="!viewOnly" class="session-fill session-card mb-4">
         <v-tabs v-model="activeTab" density="compact">
           <v-tab v-if="hasConversationTab" value="conversation">
             <v-icon start>mdi-message-text</v-icon>
@@ -518,14 +525,14 @@ async function resumeSession(): Promise<void> {
           </v-tab>
         </v-tabs>
         <v-divider />
-        <v-window v-model="activeTab">
-          <v-window-item v-if="hasConversationTab" value="conversation" eager>
+        <v-window v-model="activeTab" class="session-window">
+          <v-window-item v-if="hasConversationTab" value="conversation" eager class="session-item">
             <ConversationPanel :session-id="sessionId" :active="activeTab === 'conversation'" />
           </v-window-item>
           <!-- Not eager: xterm measures its cells at open, and a hidden (display:none) container gives
                0x0. v-window mounts this item on first show and keeps it, so tab switches never
                re-attach; a phone that opens on Conversation attaches only when it opens the terminal. -->
-          <v-window-item value="terminal">
+          <v-window-item value="terminal" class="session-item">
             <div class="terminal-wrapper" data-terminal-wrapper :data-reserve="viewOnly ? 0 : 150">
               <TerminalView
                 ref="terminalRef"
@@ -556,8 +563,8 @@ async function resumeSession(): Promise<void> {
             </div>
             <TerminalKeyBar v-if="!viewOnly && attachMode !== 'readonly'" @key="onKeyBar" />
           </v-window-item>
-          <v-window-item value="events">
-            <div style="min-height: 500px; max-height: 500px; overflow-y: auto">
+          <v-window-item value="events" class="session-item">
+            <div class="events-pane">
               <SessionEventsTab :session-id="sessionId" />
             </div>
           </v-window-item>
@@ -668,8 +675,62 @@ async function resumeSession(): Promise<void> {
 .min-w-0 {
   min-width: 0;
 }
+/* The page is a flex column exactly as tall as the visible window: 100dvh minus the layout chrome
+   (status strip, content padding, plus top bar and bottom nav on narrow screens). */
+.session-page {
+  --session-chrome: calc(44px + 48px);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--session-chrome));
+}
+.session-page--narrow {
+  --session-chrome: calc(44px + 44px + 12px + 56px + env(safe-area-inset-bottom) + 16px);
+}
+.session-page > * {
+  flex: 0 0 auto;
+}
+.session-page > .session-fill {
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+.session-card {
+  display: flex;
+  flex-direction: column;
+}
+.session-card > * {
+  flex: 0 0 auto;
+}
+.session-card > .session-window {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.session-window :deep(.v-window__container) {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.session-item {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.session-item > * {
+  flex: 0 0 auto;
+}
+.events-pane {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  overflow-y: auto;
+}
 .terminal-wrapper {
-  height: 500px;
+  flex: 1 1 0 !important;
+  min-height: 240px;
   max-width: 100%;
 }
 .terminal-wrapper :deep(.terminal-container) {

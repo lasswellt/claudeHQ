@@ -99,12 +99,17 @@ defineExpose({ refresh: load });
 
 <style scoped>
 .conversation-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   min-width: 0;
   padding: 12px 16px;
   border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-surface));
 }
 .conversation-panel__head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -130,7 +135,8 @@ defineExpose({ refresh: load });
   cursor: default;
 }
 .conversation-panel__scroll {
-  max-height: 60vh;
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 12px 0;
   overflow-y: auto;
   overflow-x: hidden;

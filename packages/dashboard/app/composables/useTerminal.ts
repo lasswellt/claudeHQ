@@ -76,7 +76,8 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     const apply = (): void => {
       const top = el.getBoundingClientRect().top;
       const h = Math.max(200, Math.floor(vv.height - Math.max(top, 0) - reserve));
-      el.style.height = `${h}px`;
+      // max-height, not height: the flex layout sizes the wrapper; the keyboard only caps it.
+      el.style.maxHeight = `${h}px`;
     };
     vv.addEventListener('resize', apply);
     vv.addEventListener('scroll', apply);
@@ -84,7 +85,7 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     viewportCleanup = () => {
       vv.removeEventListener('resize', apply);
       vv.removeEventListener('scroll', apply);
-      el.style.height = '';
+      el.style.maxHeight = '';
     };
   }
 
