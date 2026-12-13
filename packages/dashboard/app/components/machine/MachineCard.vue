@@ -125,6 +125,7 @@ const installCommand = computed<string>(
 
 <style scoped>
 .mc {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;

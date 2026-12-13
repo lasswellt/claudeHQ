@@ -53,7 +53,7 @@ function replaySession(id: string): void {
       <button type="button" class="machines__btn" @click="load()">Retry</button>
     </div>
     <p v-else-if="store.machines.length === 0" class="machines__state">
-      No machines registered. Start an agent with <code>chq agent start</code>.
+      No machines registered. Start an agent with <code>scripts/install-agent.sh --hub-url ws://&lt;hub&gt;:7700 --machine-id &lt;name&gt;</code>.
     </p>
 
     <div v-else class="machines__grid">
@@ -88,7 +88,7 @@ function replaySession(id: string): void {
 }
 .machines__grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 @media (min-width: 960px) {

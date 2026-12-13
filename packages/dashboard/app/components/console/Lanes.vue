@@ -102,6 +102,7 @@ function segText(seg: LaneSegment): string {
             v-for="tick in axis"
             :key="tick.text"
             class="lanes__tick"
+            :class="{ 'lanes__tick--last': tick.left === 100 }"
             :style="{ left: `${tick.left}%` }"
             >{{ tick.text }}</span
           >
@@ -115,6 +116,8 @@ function segText(seg: LaneSegment): string {
 .lanes {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 .lanes__empty {
   margin: 0;
@@ -146,6 +149,7 @@ function segText(seg: LaneSegment): string {
 .lanes__axis-track {
   position: relative;
   flex: 1;
+  min-width: 0;
   height: 16px;
 }
 .lanes__seg {
@@ -187,5 +191,8 @@ function segText(seg: LaneSegment): string {
   transform: translateX(-50%);
   font-size: 11px;
   color: rgb(var(--v-theme-text-mid));
+}
+.lanes__tick--last {
+  transform: translateX(-100%);
 }
 </style>
