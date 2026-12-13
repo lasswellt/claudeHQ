@@ -1,8 +1,8 @@
 {
   "lastResearch": {
-    "slug": "terminal-passthrough",
-    "date": "2026-11-29",
-    "topic": "True terminal passthrough to sessions via tmux, restart in claudeHQ"
+    "slug": "move-sessions-to-devbox",
+    "date": "2026-12-13",
+    "topic": "Move all laptop sessions to devbox and manage via claudeHQ"
   },
   "lastExecution": {
     "skill": "sprint-plan",

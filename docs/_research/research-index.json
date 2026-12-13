@@ -340,5 +340,27 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-11-29_terminal-passthrough.md"
+  },
+  {
+    "slug": "move-sessions-to-devbox",
+    "title": "Moving Laptop Sessions to devbox and Managing Them in claudeHQ",
+    "date": "2026-12-13",
+    "tags": [
+      "agent",
+      "hub",
+      "sessions",
+      "migration",
+      "tmux",
+      "devbox",
+      "transcript",
+      "resume"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_move-sessions-to-devbox.md"
   }
 ]
