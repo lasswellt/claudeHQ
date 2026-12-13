@@ -109,7 +109,7 @@ describe('reconcileSharedSize', () => {
   });
   it('ignores agent pids', async () => {
     const { deps, ran } = setup([own, agentOther]);
-    expect(await reconcileSharedSize(deps, args)).toBeNull();
+    expect(await reconcileSharedSize(deps, args)).toEqual({ sharedSize: false, autoShared: false, foreignClients: 0 });
     expect(ran).toEqual([]);
   });
   it('restores when the last real terminal left', async () => {
@@ -125,7 +125,11 @@ describe('reconcileSharedSize', () => {
       [[real], state],
     ] as const) {
       const { deps, ran } = setup([...clients]);
-      expect(await reconcileSharedSize(deps, { ...args, state: st })).toBeNull();
+      expect(await reconcileSharedSize(deps, { ...args, state: st })).toEqual({
+        sharedSize: false,
+        autoShared: false,
+        foreignClients: 1,
+      });
       expect(ran).toEqual([]);
     }
   });

@@ -102,7 +102,8 @@ export interface SizeReconcileResult {
 /**
  * Lists the session's clients and flips our client between size-neutral and size-driving.
  * Every client whose pid is not in `agentPids` (all live attach-pool pids) is a real terminal.
- * @returns the new state, or null when nothing changed or tmux failed (never throws)
+ * @returns the state after the pass (unchanged when nothing was done) with the real-terminal count,
+ *   or null when tmux failed (never throws)
  */
 export async function reconcileSharedSize(
   deps: FitDeps,
@@ -124,7 +125,9 @@ export async function reconcileSharedSize(
       ownClientFound: own !== undefined,
       foreignClients,
     });
-    if (!own || action === 'none') return null;
+    if (!own || action === 'none') {
+      return { sharedSize: args.state.sharedSize, autoShared: args.state.autoShared, foreignClients };
+    }
     if (action === 'ignore') {
       const cmd = tmuxIgnoreSizeCommand(args.socket, own.tty);
       await deps.run(cmd.command, cmd.args);
