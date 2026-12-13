@@ -20,6 +20,9 @@ export interface WsClientOptions {
   onMessage: (msg: HubToAgentMessage) => void;
 }
 
+/** Same shape the hub accepts for `sshHost` in agent:register (see agentRegisterSchema). */
+const SSH_HOST_PATTERN = /^[A-Za-z0-9._@-]{1,128}$/;
+
 export function buildRegisterMessage(
   opts: Pick<WsClientOptions, 'machineId' | 'version' | 'maxSessions' | 'os' | 'sshHost'>,
 ): Extract<AgentToHubMessage, { type: 'agent:register' }> {
@@ -29,7 +32,8 @@ export function buildRegisterMessage(
     version: opts.version,
     maxSessions: opts.maxSessions,
     os: opts.os,
-    ...(opts.sshHost ? { sshHost: opts.sshHost } : {}),
+    // An ssh host the protocol would reject (odd hostname characters) is left out, so registration still succeeds.
+    ...(opts.sshHost && SSH_HOST_PATTERN.test(opts.sshHost) ? { sshHost: opts.sshHost } : {}),
   };
 }
 

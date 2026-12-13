@@ -15,4 +15,12 @@ describe('buildRegisterMessage', () => {
     expect('sshHost' in msg).toBe(false);
     expect(agentRegisterSchema.safeParse(msg).success).toBe(true);
   });
+
+  it('omits an sshHost the hub would reject, so registration still parses', () => {
+    for (const bad of ['my host', 'box;rm', 'a'.repeat(129)]) {
+      const msg = buildRegisterMessage({ ...base, sshHost: bad });
+      expect('sshHost' in msg).toBe(false);
+      expect(agentRegisterSchema.safeParse(msg).success).toBe(true);
+    }
+  });
 });
