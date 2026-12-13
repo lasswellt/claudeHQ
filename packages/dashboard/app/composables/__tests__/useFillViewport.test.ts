@@ -3,9 +3,11 @@ import { defineComponent, h, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import {
   computeFill,
+  pickLevel,
   useFillViewport,
   type FillMetrics,
   type FillViewport,
+  type FillViewportOptions,
 } from '../useFillViewport';
 
 function metrics(over: Partial<FillMetrics> = {}): FillMetrics {
@@ -77,18 +79,62 @@ describe('computeFill', () => {
   });
 });
 
+describe('pickLevel', () => {
+  // Minimum content height of a page at each level: full, compact, tight.
+  const need = [700, 580, 500];
+  const at = (level: number): number => need[level]!;
+
+  it('keeps the full layout while it leaves the comfort margin', () => {
+    expect(pickLevel(780, 80, 3, at)).toBe(0);
+  });
+
+  it('goes one level down as soon as the margin is gone', () => {
+    expect(pickLevel(779, 80, 3, at)).toBe(1);
+    expect(pickLevel(660, 80, 3, at)).toBe(1);
+  });
+
+  it('uses the last level when no level leaves the margin, without measuring it', () => {
+    const measured: number[] = [];
+    const level = pickLevel(300, 80, 3, (l) => {
+      measured.push(l);
+      return at(l);
+    });
+
+    expect(level).toBe(2);
+    expect(measured).toEqual([0, 1]);
+  });
+
+  it('never picks a more compact level for a taller window', () => {
+    let previous = 2;
+    for (let available = 300; available <= 900; available += 7) {
+      const level = pickLevel(available, 80, 3, at);
+      expect(level).toBeLessThanOrEqual(previous);
+      previous = level;
+    }
+    expect(previous).toBe(0);
+  });
+
+  it('is level 0 when there is only one level', () => {
+    expect(pickLevel(10, 80, 1, () => 500)).toBe(0);
+  });
+});
+
 describe('useFillViewport', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  function mountRoot(): { fill: FillViewport; el: HTMLElement; unmount: () => void } {
+  function mountRoot(options?: FillViewportOptions): {
+    fill: FillViewport;
+    el: HTMLElement;
+    unmount: () => void;
+  } {
     let fill!: FillViewport;
     const Comp = defineComponent({
       setup() {
         const root = ref<HTMLElement | null>(null);
-        fill = useFillViewport(root);
+        fill = useFillViewport(root, options);
         return () =>
           h('div', { class: 'content', style: 'padding-bottom: 24px' }, [
             h('div', { ref: root, class: 'root' }),
@@ -131,6 +177,116 @@ describe('useFillViewport', () => {
     expect(fill.height.value).toBe(507);
     expect(el.style.getPropertyValue('--fill-height')).toBe('507px');
     unmount();
+  });
+
+  describe('compact levels', () => {
+    const options: FillViewportOptions = {
+      compactClasses: ['is-compact', 'is-tight'],
+      comfort: 80,
+    };
+
+    // The root is 700px tall in full, 580 compact; while measured it must not be stretched.
+    function fakeLayout(el: HTMLElement): { stretched: () => boolean } {
+      let stretched = false;
+      vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => {
+        if (el.hasAttribute('data-fill-measure')) {
+          if (el.style.getPropertyValue('min-height') !== '0px') stretched = true;
+        }
+        const height = el.classList.contains('is-tight')
+          ? 500
+          : el.classList.contains('is-compact')
+            ? 580
+            : 700;
+        return { top: 69, height } as DOMRect;
+      });
+      return { stretched: () => stretched };
+    }
+
+    it('applies no class while the content fits with room to spare', () => {
+      vi.stubGlobal('innerHeight', 900);
+      const { fill, el, unmount } = mountRoot(options);
+      const layout = fakeLayout(el);
+
+      fill.refresh();
+
+      expect(fill.height.value).toBe(807);
+      expect(fill.level.value).toBe(0);
+      expect(el.className).toBe('root');
+      expect(layout.stretched()).toBe(false);
+      unmount();
+    });
+
+    it('applies the first class when the full layout leaves too little room', () => {
+      vi.stubGlobal('innerHeight', 780);
+      const { fill, el, unmount } = mountRoot(options);
+      fakeLayout(el);
+
+      fill.refresh();
+
+      expect(fill.height.value).toBe(687);
+      expect(fill.level.value).toBe(1);
+      expect(el.classList.contains('is-compact')).toBe(true);
+      expect(el.classList.contains('is-tight')).toBe(false);
+      unmount();
+    });
+
+    it('applies every class when no level leaves room, and cleans up after measuring', () => {
+      vi.stubGlobal('innerHeight', 600);
+      const { fill, el, unmount } = mountRoot(options);
+      fakeLayout(el);
+
+      fill.refresh();
+
+      expect(fill.level.value).toBe(2);
+      expect(el.classList.contains('is-compact')).toBe(true);
+      expect(el.classList.contains('is-tight')).toBe(true);
+      expect(el.hasAttribute('data-fill-measure')).toBe(false);
+      expect(el.style.getPropertyValue('min-height')).toBe('');
+      unmount();
+    });
+
+    it('relaxes again when the window grows', async () => {
+      vi.stubGlobal('innerHeight', 600);
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+        setTimeout(() => cb(0), 0),
+      );
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+      const { fill, el, unmount } = mountRoot(options);
+      fakeLayout(el);
+      fill.refresh();
+      expect(fill.level.value).toBe(2);
+
+      vi.stubGlobal('innerHeight', 900);
+      window.dispatchEvent(new Event('resize'));
+      await new Promise((r) => setTimeout(r, 5));
+
+      expect(fill.level.value).toBe(0);
+      expect(el.className).toBe('root');
+      unmount();
+    });
+
+    it('removes its classes on unmount', () => {
+      vi.stubGlobal('innerHeight', 600);
+      const { fill, el, unmount } = mountRoot(options);
+      fakeLayout(el);
+      fill.refresh();
+
+      unmount();
+
+      expect(el.className).toBe('root');
+    });
+
+    it('reports level 0 and touches no class without compactClasses', () => {
+      vi.stubGlobal('innerHeight', 600);
+      const { fill, el, unmount } = mountRoot();
+      fakeLayout(el);
+
+      fill.refresh();
+
+      expect(fill.level.value).toBe(0);
+      expect(el.className).toBe('root');
+      unmount();
+    });
   });
 
   it('removes its listeners and variables on unmount', () => {

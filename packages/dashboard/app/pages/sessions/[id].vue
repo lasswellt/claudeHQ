@@ -21,13 +21,18 @@ import { useFillViewport } from '../../composables/useFillViewport';
 definePageMeta({ layout: 'default' });
 
 // The page root fills the visible window: one pane takes the spare height, the rest keep theirs.
+// When the pane would get less than PANE_COMFORT_PX above its minimum, the secondary rows become
+// compact, then tight, instead of the pane being crushed. useFillViewport measures what the rows
+// need at the current width and sets these classes on the root itself (they are not bound in the
+// template).
 const pageRef = ref<HTMLElement | null>(null);
-const { height: fillHeight } = useFillViewport(pageRef);
-// Short windows free space by making the secondary rows compact, not by crushing the pane.
-const COMPACT_BELOW_PX = 720;
-const TIGHT_BELOW_PX = 640;
-const compact = computed(() => fillHeight.value !== null && fillHeight.value < COMPACT_BELOW_PX);
-const tight = computed(() => fillHeight.value !== null && fillHeight.value < TIGHT_BELOW_PX);
+const DENSITY_CLASSES = ['session-page--compact', 'session-page--tight'] as const;
+const PANE_COMFORT_PX = 80;
+const { level: density } = useFillViewport(pageRef, {
+  compactClasses: DENSITY_CLASSES,
+  comfort: PANE_COMFORT_PX,
+});
+const tight = computed(() => density.value >= DENSITY_CLASSES.length);
 
 const route = useRoute();
 const router = useRouter();
@@ -325,11 +330,7 @@ async function resumeSession(): Promise<void> {
 </script>
 
 <template>
-  <div
-    ref="pageRef"
-    data-fill-viewport
-    :class="['session-page', { 'session-page--compact': compact, 'session-page--tight': tight }]"
-  >
+  <div ref="pageRef" data-fill-viewport class="session-page">
     <div class="d-flex flex-wrap align-center ga-2 ga-sm-3">
       <v-btn icon="mdi-arrow-left" variant="text" aria-label="Back" @click="router.back()" />
       <h1 class="session-page__title">Session</h1>
@@ -529,7 +530,9 @@ async function resumeSession(): Promise<void> {
 
       <!-- Terminal / Events tabs -->
       <v-card v-if="!viewOnly" class="session-fill session-card">
-        <v-tabs v-model="activeTab" density="compact">
+        <!-- 44px: a tab is a v-btn and takes the app-wide 44px button height, so a shorter bar
+             would cut off its bottom edge and the selected-tab marker with it. -->
+        <v-tabs v-model="activeTab" :height="44" class="session-tabs">
           <v-tab v-if="hasConversationTab" value="conversation">
             <v-icon start>mdi-message-text</v-icon>
             Conversation
@@ -621,11 +624,14 @@ async function resumeSession(): Promise<void> {
   min-height: var(--fill-height, 100dvh);
   margin-bottom: var(--fill-inset, 0px);
 }
+/* The session-page--compact and session-page--tight classes are added to the root by
+   useFillViewport: compact once the pane would get under 80px above its minimum, tight when compact
+   is not enough either. Tight implies compact. */
 .session-page--compact {
   gap: 12px;
 }
 .session-page--tight {
-  gap: 8px;
+  gap: 6px;
 }
 .session-page > * {
   flex: 0 0 auto;
@@ -669,6 +675,19 @@ async function resumeSession(): Promise<void> {
 .session-window :deep(.v-window__container) {
   flex: 1 0 auto;
 }
+/* While useFillViewport measures what the page needs, every tab counts the same (the tallest
+   minimum: terminal, attach bar and key bar) and a height pinned for a tab transition is ignored,
+   so the compact level does not depend on which tab is open. The window is a plain block meanwhile
+   so its content does not grow into that minimum: a pane must never be taller while measured than
+   it is on screen, or a scrolled pane would lose its position. (Not done through the container's
+   flex: v-window gives it a transition on every property.) */
+.session-page[data-fill-measure] .session-card > .session-window {
+  display: block;
+  min-height: 280px;
+}
+.session-page[data-fill-measure] .session-window :deep(.v-window__container) {
+  height: auto !important;
+}
 /* height: 100% only resolves while v-window pins the container height for a tab transition; it
    keeps the leaving (absolutely positioned) item, and the terminal in it, at full size. */
 .session-item {
@@ -711,6 +730,10 @@ async function resumeSession(): Promise<void> {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
+}
+.session-page--tight .attach-bar {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 .attach-bar__btn {
   min-height: 44px;
@@ -868,11 +891,13 @@ async function resumeSession(): Promise<void> {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Only the vertical padding: a different width would re-wrap every message on each measurement. */
 .session-page--tight :deep(.conversation-panel) {
-  padding: 8px 12px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 .session-page--tight :deep(.conversation-panel__scroll) {
-  margin: 8px 0;
+  margin: 6px 0;
 }
 
 /* Continue form: the send button sits beside the text box when there is room. */
@@ -970,6 +995,21 @@ async function resumeSession(): Promise<void> {
   }
   .continue-form__submit {
     justify-self: start;
+  }
+  /* Tight: the one-line hint sits beside the send button instead of under it. */
+  .session-page--tight .continue-form {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .session-page--tight .continue-form__input {
+    grid-column: 1 / -1;
+  }
+  .session-page--tight .continue-form__hint:not(:focus) {
+    grid-column: 2;
+    align-self: center;
+  }
+  /* All three tabs fit the bar at phone width without their icons. */
+  .session-tabs :deep(.v-tab .v-icon) {
+    display: none;
   }
   /* Both attach buttons on one row at phone width. */
   .attach-bar {

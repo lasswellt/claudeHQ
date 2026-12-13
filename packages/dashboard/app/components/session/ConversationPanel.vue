@@ -15,6 +15,20 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const scrollRef = ref<HTMLElement | null>(null);
 let timer: ReturnType<typeof setInterval> | null = null;
+// Size of the scroll box and of its content when last looked at (see onScroll).
+const seen = { width: 0, height: 0, content: 0 };
+
+/** True when the box or its content has a different size than at the last check. */
+function reflowed(el: HTMLElement): boolean {
+  const same =
+    seen.width === el.clientWidth &&
+    seen.height === el.clientHeight &&
+    seen.content === el.scrollHeight;
+  seen.width = el.clientWidth;
+  seen.height = el.clientHeight;
+  seen.content = el.scrollHeight;
+  return !same;
+}
 
 async function load(): Promise<void> {
   loading.value = true;
@@ -25,10 +39,12 @@ async function load(): Promise<void> {
     messages.value = res.messages;
     truncated.value = res.truncated;
     error.value = null;
-    if (wasAtBottom) {
-      await nextTick();
-      const box = scrollRef.value;
-      if (box) box.scrollTop = box.scrollHeight;
+    await nextTick();
+    const box = scrollRef.value;
+    if (box) {
+      if (wasAtBottom) box.scrollTop = box.scrollHeight;
+      // The new content is accounted for here, so the next scroll is read as the reader's.
+      reflowed(box);
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Failed to load the conversation';
@@ -65,21 +81,30 @@ watch(
   { immediate: true },
 );
 
-// The box is sized by the page (window height, tab shown, on-screen keyboard). When it was showing
-// the newest message, keep showing it after the box changes size.
+// The box is sized by the page (window height, window width, tab shown, on-screen keyboard). When it
+// was showing the newest message, keep showing it after the box or its content changes size.
 let pinned = true;
 let boxObserver: ResizeObserver | null = null;
 
 function onScroll(): void {
   const el = scrollRef.value;
-  if (el && el.clientHeight > 0) pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  if (!el || el.clientHeight <= 0) return;
+  // A scroll that comes with a new size is the browser keeping its place through a reflow (it can
+  // arrive before the resize observer runs), not the reader moving away from the newest message.
+  if (reflowed(el)) {
+    if (pinned) el.scrollTop = el.scrollHeight;
+    return;
+  }
+  pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
 }
 
 onMounted(() => {
   const el = scrollRef.value;
   if (!el || typeof ResizeObserver === 'undefined') return;
   boxObserver = new ResizeObserver(() => {
-    if (pinned && el.clientHeight > 0) el.scrollTop = el.scrollHeight;
+    if (el.clientHeight <= 0) return;
+    reflowed(el);
+    if (pinned) el.scrollTop = el.scrollHeight;
   });
   boxObserver.observe(el);
 });
