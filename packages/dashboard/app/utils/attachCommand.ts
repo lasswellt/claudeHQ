@@ -8,7 +8,8 @@ type AttachSession = Pick<SessionRecord, 'id' | 'machine_id' | 'status' | 'sourc
 
 const SSH_HOST_RE = /^[A-Za-z0-9._@-]{1,128}$/;
 const MACHINE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const SESSION_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+// Same shape the laptop handler accepts (lowercase UUID).
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PANE_RE = /^%(\d{1,9})$/;
 const CHQ_NAME_RE = /^chq-[0-9a-f]{8}(-[0-9a-f]{4})?$/;
 
@@ -17,7 +18,10 @@ export function isValidSshHost(host: string): boolean {
 }
 
 /** The host to ssh to: the machine's registered ssh_host, else its id (works before the machine record loads). */
-export function defaultSshHost(machine: Pick<MachineRecord, 'ssh_host'> | null | undefined, machineId: string): string {
+export function defaultSshHost(
+  machine: Pick<MachineRecord, 'ssh_host'> | null | undefined,
+  machineId: string,
+): string {
   return machine?.ssh_host ?? machineId;
 }
 
@@ -35,7 +39,8 @@ interface TmuxParts {
 }
 
 function tmuxParts(target: TmuxTarget): TmuxParts | null {
-  if (CHQ_NAME_RE.test(target.session)) return { socket: target.socket, name: target.session, paneNum: null };
+  if (CHQ_NAME_RE.test(target.session))
+    return { socket: target.socket, name: target.session, paneNum: null };
   const m = PANE_RE.exec(target.pane);
   return m?.[1] ? { socket: target.socket, name: null, paneNum: m[1] ?? null } : null;
 }
@@ -44,7 +49,10 @@ export function buildAttachCommand(session: AttachSession, host: string): string
   if (!isValidSshHost(host)) return null;
   const kind = attachKind(session);
   if (kind === 'bg') {
-    return SESSION_ID_RE.test(session.id) ? `ssh -t ${host} claude attach ${session.id}` : null;
+    // `claude attach` matches the 8-character short id and rejects the full UUID.
+    return SESSION_ID_RE.test(session.id)
+      ? `ssh -t ${host} claude attach ${session.id.slice(0, 8)}`
+      : null;
   }
   if (kind === 'tmux' && session.tmux_target) {
     const p = tmuxParts(session.tmux_target);
@@ -61,7 +69,9 @@ export function buildAttachUrl(session: AttachSession): string | null {
   const kind = attachKind(session);
   const machine = `machine=${session.machine_id}`;
   if (kind === 'bg') {
-    return SESSION_ID_RE.test(session.id) ? `chq://attach?${machine}&kind=bg&id=${session.id}` : null;
+    return SESSION_ID_RE.test(session.id)
+      ? `chq://attach?${machine}&kind=bg&id=${session.id}`
+      : null;
   }
   if (kind === 'tmux' && session.tmux_target) {
     const p = tmuxParts(session.tmux_target);

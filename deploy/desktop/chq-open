@@ -89,7 +89,8 @@ case "$kind" in
     for k in socket target pane; do [ -z "${p[$k]+x}" ] || die "$k is not valid for kind=bg"; done
     id="${p[id]:-}"
     [[ "$id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || die "invalid id"
-    cmd=(ssh -t "$host" claude attach "$id")
+    # `claude attach` matches the 8-character short id and rejects the full UUID.
+    cmd=(ssh -t "$host" claude attach "${id:0:8}")
     appid="chq.${machine}.bg.${id}.w"
     ;;
   *) die "invalid kind" ;;

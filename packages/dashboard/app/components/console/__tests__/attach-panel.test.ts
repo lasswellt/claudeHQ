@@ -27,7 +27,7 @@ const tmuxSession = {
 } as unknown as SessionRecord;
 
 const bgSession = {
-  id: 'def-456',
+  id: 'def45678-aaaa-4bbb-8ccc-123456789abc',
   machine_id: 'devbox',
   status: 'running',
   source: 'agent_view',
@@ -62,14 +62,14 @@ describe('AttachPanel', () => {
 
   it('shows the bg command', () => {
     const w = panel(bgSession);
-    expect(w.get('[data-attach="command"]').text()).toBe('ssh -t dev.example claude attach def-456');
+    expect(w.get('[data-attach="command"]').text()).toBe('ssh -t dev.example claude attach def45678');
   });
 
   it('copies the exact command and shows Copied', async () => {
     const w = panel(bgSession);
     await w.get('[data-attach="copy"]').trigger('click');
     await w.vm.$nextTick();
-    expect(writeText).toHaveBeenCalledWith('ssh -t dev.example claude attach def-456');
+    expect(writeText).toHaveBeenCalledWith('ssh -t dev.example claude attach def45678');
     expect(w.get('[data-attach="copy"]').text()).toBe('Copied');
   });
 
@@ -93,7 +93,7 @@ describe('AttachPanel', () => {
     const w = panel(bgSession);
     await w.get('input').setValue('me@box');
     expect(store.getItem('chq.sshHost.devbox')).toBe('me@box');
-    expect(w.get('[data-attach="command"]').text()).toBe('ssh -t me@box claude attach def-456');
+    expect(w.get('[data-attach="command"]').text()).toBe('ssh -t me@box claude attach def45678');
   });
 
   it('starts from the stored host', () => {

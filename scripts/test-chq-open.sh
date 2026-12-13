@@ -55,7 +55,7 @@ run "$B&kind=tmux&socket=chq&pane=17"
 check "valid pane" $?
 
 run "$B&kind=bg&id=$UUID"
-[ $rc -eq 0 ] && has claude && has attach && has "$UUID" && has "--app-id=chq.devbox.bg.$UUID.w"
+[ $rc -eq 0 ] && has claude && has attach && has "${UUID:0:8}" && ! has "$UUID" && has "--app-id=chq.devbox.bg.$UUID.w"
 check "valid bg" $?
 
 run "$B&kind=tmux&socket=default&pane=3"

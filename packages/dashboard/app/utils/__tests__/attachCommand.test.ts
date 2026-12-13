@@ -25,14 +25,16 @@ const bg = (over: Record<string, unknown> = {}) =>
 
 describe('attachKind', () => {
   it('tmux when target set', () => expect(attachKind(make())).toBe('tmux'));
-  it('tmux wins over background', () => expect(attachKind(bg({ tmux_target: make().tmux_target }))).toBe('tmux'));
+  it('tmux wins over background', () =>
+    expect(attachKind(bg({ tmux_target: make().tmux_target }))).toBe('tmux'));
   it('bg for agent_view background without target', () => expect(attachKind(bg())).toBe('bg'));
   it('null for agent_view interactive/terminal without target', () => {
     expect(attachKind(bg({ kind: 'interactive' }))).toBeNull();
     expect(attachKind(bg({ kind: 'terminal' }))).toBeNull();
   });
   it('null for bg-looking kind value', () => expect(attachKind(bg({ kind: 'bg' }))).toBeNull());
-  it('null for legacy hub session', () => expect(attachKind(make({ tmux_target: null }))).toBeNull());
+  it('null for legacy hub session', () =>
+    expect(attachKind(make({ tmux_target: null }))).toBeNull());
   it('null when not running', () => {
     expect(attachKind(make({ status: 'completed' }))).toBeNull();
     expect(attachKind(bg({ status: 'failed' }))).toBeNull();
@@ -41,7 +43,8 @@ describe('attachKind', () => {
 
 describe('isValidSshHost / defaultSshHost', () => {
   it('accepts normal hosts', () => {
-    for (const h of ['devbox', 'me@dev.box', 'a_b'.replace('_', '-'), '10.0.0.1']) expect(isValidSshHost(h)).toBe(true);
+    for (const h of ['devbox', 'me@dev.box', 'a_b'.replace('_', '-'), '10.0.0.1'])
+      expect(isValidSshHost(h)).toBe(true);
   });
   it('rejects hostile hosts', () => {
     for (const h of ['', '-oProxy', 'a b', "a'b", 'a$(id)', 'a;b', 'a`b`', 'x'.repeat(129)])
@@ -57,7 +60,9 @@ describe('isValidSshHost / defaultSshHost', () => {
 
 describe('buildAttachCommand', () => {
   it('chq-named session on chq socket', () => {
-    expect(buildAttachCommand(make(), 'devbox')).toBe("ssh -t devbox tmux -L chq attach -t '=chq-0a1b2c3d'");
+    expect(buildAttachCommand(make(), 'devbox')).toBe(
+      "ssh -t devbox tmux -L chq attach -t '=chq-0a1b2c3d'",
+    );
   });
   it('chq name with 4-hex suffix', () => {
     const s = make({ tmux_target: { socket: 'chq', session: 'chq-0a1b2c3d-00ff', pane: '%1' } });
@@ -75,7 +80,10 @@ describe('buildAttachCommand', () => {
     const s = make({ tmux_target: { socket: 'chq', session: 'chq-0A1B2C3D', pane: '%2' } });
     expect(buildAttachCommand(s, 'h')).toBe("ssh -t h tmux -L chq attach -t '%2'");
   });
-  it('bg', () => expect(buildAttachCommand(bg(), 'devbox')).toBe(`ssh -t devbox claude attach ${UUID}`));
+  it('bg', () =>
+    expect(buildAttachCommand(bg(), 'devbox')).toBe(
+      `ssh -t devbox claude attach ${UUID.slice(0, 8)}`,
+    ));
   it('null for non-attachable', () => {
     expect(buildAttachCommand(make({ tmux_target: null }), 'h')).toBeNull();
     expect(buildAttachCommand(make({ status: 'completed' }), 'h')).toBeNull();
@@ -97,14 +105,25 @@ describe('buildAttachCommand', () => {
     expect(out).not.toContain('$(');
   });
   it('null for hostile bg session id', () => {
-    for (const id of ['a b', "a'b", '$(id)', '-x;y', ''])
+    for (const id of [
+      'a b',
+      "a'b",
+      '$(id)',
+      '-x;y',
+      '',
+      '--dangerously-skip-permissions',
+      '3F2B8C1E-AAAA-4BBB-8CCC-123456789ABC',
+      'abc12345',
+    ])
       expect(buildAttachCommand(bg({ id }), 'h')).toBeNull();
   });
 });
 
 describe('buildAttachUrl', () => {
   it('chq-named', () => {
-    expect(buildAttachUrl(make())).toBe('chq://attach?machine=devbox&kind=tmux&socket=chq&target=chq-0a1b2c3d');
+    expect(buildAttachUrl(make())).toBe(
+      'chq://attach?machine=devbox&kind=tmux&socket=chq&target=chq-0a1b2c3d',
+    );
   });
   it('other name uses pane digits, default socket', () => {
     const s = make({ tmux_target: { socket: 'default', session: 'work', pane: '%12' } });

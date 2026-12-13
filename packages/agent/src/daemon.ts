@@ -811,11 +811,8 @@ export class Daemon {
 
   /** Lets a terminal that joins a window take the size over, and hands it back when it leaves. */
   private async reconcileAttachSizes(): Promise<void> {
-    const agentPids = new Set<number>();
-    for (const id of this.tmuxAttached.keys()) {
-      const pid = this.attachPool.pid(id);
-      if (pid !== undefined) agentPids.add(pid);
-    }
+    // Every attach-pool client is ours, including short-lived reply attaches that have no tmuxAttached entry.
+    const agentPids = new Set<number>(this.attachPool.pids());
     for (const [sessionId, st] of [...this.tmuxAttached]) {
       try {
         const ownPid = this.attachPool.pid(sessionId);
@@ -834,6 +831,14 @@ export class Daemon {
         });
         const current = this.tmuxAttached.get(sessionId);
         if (!current) continue;
+        if (current !== st) {
+          // Fit or a re-attach landed while this pass was waiting on tmux: its state wins.
+          // If this pass just made the client size-neutral, hand the size back.
+          if (result?.autoShared && !st.autoShared && current.fitRequested) {
+            await fitOwnClient(this.tmuxFitDeps(), current.socket, current.paneId, ownPid);
+          }
+          continue;
+        }
         const next = applyReconcileResult(current, result);
         if (result && (next.sharedSize ?? false) !== (current.sharedSize ?? false)) {
           log.info({ sessionId, sharedSize: next.sharedSize }, 'Window size owner changed');
