@@ -8,6 +8,8 @@ export {
   type NotificationRecord,
   type SpawnedAgentStatus,
   type SpawnedAgentRecord,
+  type TmuxTarget,
+  tmuxTargetSchema,
   sessionRecordSchema,
   sessionStatusSchema,
   machineRecordSchema,
