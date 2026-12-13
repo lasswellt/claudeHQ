@@ -221,12 +221,22 @@ describe('Session Events DAL', () => {
 describe('Agent-view session ingest', () => {
   const sid = '11111111-1111-4111-8111-111111111111';
   const info = (over: Record<string, unknown> = {}) => ({
-    sessionId: sid, kind: 'bg', status: 'busy', name: 'fix bug', cwd: '/w', startedAt: 1710000000000, attachable: true, ...over,
+    sessionId: sid,
+    kind: 'bg',
+    status: 'busy',
+    name: 'fix bug',
+    cwd: '/w',
+    startedAt: 1710000000000,
+    attachable: true,
+    ...over,
   });
 
   it('has migration columns', () => {
-    const cols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
-    for (const c of ['source', 'kind', 'display_name', 'agent_status', 'attachable']) expect(cols).toContain(c);
+    const cols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    for (const c of ['source', 'kind', 'display_name', 'agent_status', 'attachable'])
+      expect(cols).toContain(c);
   });
 
   it('creates agent_view rows with id = sessionId', () => {
@@ -265,6 +275,60 @@ describe('Agent-view session ingest', () => {
     // The old machine's next snapshot no longer owns it, so it is not ended there.
     expect(dal.applyAgentViewSnapshot('laptop', []).ended).toBe(0);
     expect(dal.getSession(sid)!.status).toBe('running');
+  });
+
+  it('has tmux_target and ssh_host columns', () => {
+    const sCols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    const mCols = (db.prepare('PRAGMA table_info(machines)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    expect(sCols).toContain('tmux_target');
+    expect(mCols).toContain('ssh_host');
+  });
+
+  it('stores the tmux target with stable key order and parses it back', () => {
+    const tmux = { pane: '%3', session: 'work', socket: 'chq' as const };
+    dal.applyAgentViewSnapshot('m1', [info({ tmux })]);
+    const raw = db.prepare('SELECT tmux_target FROM sessions WHERE id = ?').get(sid) as {
+      tmux_target: string;
+    };
+    expect(raw.tmux_target).toBe('{"socket":"chq","session":"work","pane":"%3"}');
+    expect(dal.getSession(sid)!.tmux_target).toEqual({
+      socket: 'chq',
+      session: 'work',
+      pane: '%3',
+    });
+  });
+
+  it('clears the tmux target when the agent stops reporting it', () => {
+    dal.applyAgentViewSnapshot('m1', [
+      info({ tmux: { socket: 'default', session: 's', pane: '%1' } }),
+    ]);
+    const r = dal.applyAgentViewSnapshot('m1', [info()]);
+    expect(r.changedIds).toEqual([sid]);
+    expect(dal.getSession(sid)!.tmux_target).toBeNull();
+  });
+
+  it('reports a change when only the tmux target changes', () => {
+    dal.applyAgentViewSnapshot('m1', [info({ tmux: { socket: 'chq', session: 's', pane: '%1' } })]);
+    expect(
+      dal.applyAgentViewSnapshot('m1', [
+        info({ tmux: { socket: 'chq', session: 's', pane: '%1' } }),
+      ]).changedIds,
+    ).toEqual([]);
+    expect(
+      dal.applyAgentViewSnapshot('m1', [
+        info({ tmux: { socket: 'chq', session: 's', pane: '%2' } }),
+      ]).changedIds,
+    ).toEqual([sid]);
+  });
+
+  it('returns a null tmux target for unparseable stored JSON', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    db.prepare('UPDATE sessions SET tmux_target = ? WHERE id = ?').run('{not json', sid);
+    expect(dal.getSession(sid)!.tmux_target).toBeNull();
   });
 
   it('never touches hub-sourced sessions', () => {
