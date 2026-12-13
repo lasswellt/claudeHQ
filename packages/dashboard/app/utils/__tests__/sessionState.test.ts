@@ -7,11 +7,11 @@ describe('displayState', () => {
   });
 
   it('falls back to status when running with no agent_status', () => {
-    expect(displayState({ status: 'running', attention_state: 'ended', agent_status: null })).toBe('running');
+    expect(displayState({ status: 'running', attention_state: 'ended', agent_status: undefined })).toBe('running');
   });
 
   it('keeps ended when the session completed', () => {
-    expect(displayState({ status: 'completed', attention_state: 'ended', agent_status: null })).toBe('ended');
+    expect(displayState({ status: 'completed', attention_state: 'ended', agent_status: undefined })).toBe('ended');
   });
 
   it('keeps a waiting attention state', () => {

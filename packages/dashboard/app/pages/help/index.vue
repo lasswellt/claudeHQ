@@ -4,7 +4,7 @@ import { useFeaturesStore, type FeatureKey } from '../../stores/features';
 
 definePageMeta({ layout: 'default' });
 
-const openPanels = ref<number[]>([0]);
+const openPanels = ref<string[]>(['Getting Started']);
 const featuresStore = useFeaturesStore();
 
 interface HelpItem {
@@ -117,6 +117,7 @@ const allSections: HelpSection[] = [
         a: 'Go to **Settings > GitHub**. Two options:\n\n**GitHub App (Recommended):**\n1. Click "Create GitHub App"\n2. GitHub creates the app via the manifest flow\n3. Install it on your repos\n4. Done — tokens rotate automatically\n\n**Personal Access Token:**\n1. Create a fine-grained PAT on GitHub\n2. Grant: Contents (write), Pull Requests (write), Issues (write)\n3. Paste in the dashboard\n\nNote: PATs don\'t support webhooks or the Checks API.',
       },
       {
+        feature: 'jobs',
         q: 'How are PRs created?',
         a: 'When a job completes, Claude HQ can auto-create a PR if `autoPr: true` was set. The PR body includes:\n- The original prompt\n- Diff summary (files changed, lines added/removed)\n- Cost and duration\n- Link back to the session recording\n\nYou can also manually trigger PR creation from the job detail page.',
       },
@@ -213,7 +214,7 @@ const sections = computed(() =>
     </div>
 
     <v-expansion-panels v-model="openPanels" multiple variant="accordion">
-      <v-expansion-panel v-for="(section, i) in sections" :key="i">
+      <v-expansion-panel v-for="section in sections" :key="section.title" :value="section.title">
         <v-expansion-panel-title>
           <div class="d-flex align-center ga-3">
             <v-icon :icon="section.icon" color="primary" />
@@ -249,8 +250,7 @@ const sections = computed(() =>
           <div class="text-body-2">
             The Hub exposes a full REST API. Check
             <code>GET /health</code> to verify the Hub is running, then explore
-            endpoints at <code>/api/sessions</code>, <code>/api/machines</code>,
-            <code>/api/jobs</code>, <code>/api/repos</code>, etc.
+            endpoints at <code>/api/sessions</code>, <code>/api/machines</code>, etc.
           </div>
         </div>
       </div>
