@@ -106,6 +106,7 @@ export function createDAL(db: Database.Database) {
     VALUES (@id, @machineId, @prompt, @cwd, 'running', @id, 'agent_view', @kind,
       @displayName, @agentStatus, @attachable, @startedAt, @now, @now)
     ON CONFLICT(id) DO UPDATE SET
+      machine_id = excluded.machine_id,
       prompt = excluded.prompt,
       cwd = excluded.cwd,
       status = 'running',
@@ -121,6 +122,7 @@ export function createDAL(db: Database.Database) {
           OR sessions.attachable IS NOT excluded.attachable
           OR sessions.cwd IS NOT excluded.cwd
           OR sessions.kind IS NOT excluded.kind
+          OR sessions.machine_id IS NOT excluded.machine_id
         THEN excluded.last_activity_at
         ELSE sessions.last_activity_at
       END
@@ -152,6 +154,7 @@ export function createDAL(db: Database.Database) {
     if (!before) return true;
     return (
       before.status !== 'running' ||
+      before.machine_id !== machineId ||
       before.agent_status !== params.agentStatus ||
       (before.attachable ?? null) !== params.attachable ||
       (before.display_name ?? null) !== params.displayName ||
@@ -220,10 +223,24 @@ export function createDAL(db: Database.Database) {
     (id, machine_id, prompt, cwd, status, claude_session_id, source, started_at, last_activity_at)
     VALUES (?, ?, '', ?, 'running', ?, 'agent_view', unixepoch(), unixepoch())
   `);
-  const ensureHookSessionTx = db.transaction((sessionId: string, machineId: string, cwd: string): void => {
-    insertHookMachineStmt.run(machineId);
-    insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
-  });
+  const getSessionMachineStmt = db.prepare('SELECT machine_id, source FROM sessions WHERE id = ?');
+  const moveHookSessionStmt = db.prepare(
+    "UPDATE sessions SET machine_id = ?, cwd = CASE WHEN ? = '' THEN cwd ELSE ? END WHERE id = ? AND source = 'agent_view'",
+  );
+  const ensureHookSessionTx = db.transaction(
+    (sessionId: string, machineId: string, cwd: string): { movedFrom: string } | null => {
+      insertHookMachineStmt.run(machineId);
+      const before = getSessionMachineStmt.get(sessionId) as { machine_id: string; source: string } | undefined;
+      if (!before) {
+        insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
+        return null;
+      }
+      // Sessions moved between machines (e.g. scripts/chq-hop.sh) keep their id; follow them.
+      if (machineId === 'unknown' || before.source !== 'agent_view' || before.machine_id === machineId) return null;
+      moveHookSessionStmt.run(machineId, cwd, cwd, sessionId);
+      return { movedFrom: before.machine_id };
+    },
+  );
 
   const insertSessionEventStmt = db.prepare(`
     INSERT INTO session_events (session_id, event_type, payload)
@@ -525,10 +542,11 @@ export function createDAL(db: Database.Database) {
     // Session Events
     /**
      * Register a session first seen through a hook (started outside the hub, e.g. `ssh host claude --bg`,
-     * before the agent's next agent-view sync). No-op when the session already exists.
+     * before the agent's next agent-view sync). When an agent-view session already exists on another
+     * machine and the hook names a known one, the session is re-filed there and the old machine returned.
      */
-    ensureHookSession(sessionId: string, machineId: string, cwd: string): void {
-      ensureHookSessionTx(sessionId, machineId, cwd);
+    ensureHookSession(sessionId: string, machineId: string, cwd: string): { movedFrom: string } | null {
+      return ensureHookSessionTx(sessionId, machineId, cwd);
     },
 
     insertSessionEvent(sessionId: string, eventType: string, payload: string): void {

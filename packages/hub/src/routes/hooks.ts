@@ -49,7 +49,11 @@ export async function hookRoutes(
     const header = req.headers['x-chq-machine'];
     const machineId = typeof header === 'string' && MACHINE_ID_RE.test(header) ? header : 'unknown';
     const cwd = typeof payload.cwd === 'string' ? payload.cwd : '';
-    dal.ensureHookSession(sessionId, machineId, cwd);
+    const moved = dal.ensureHookSession(sessionId, machineId, cwd);
+    if (moved) {
+      dal.insertSessionEvent(sessionId, 'machine_moved', JSON.stringify({ from: moved.movedFrom, to: machineId }));
+      app.log.info({ sessionId, from: moved.movedFrom, to: machineId }, 'Session moved to another machine');
+    }
     dal.insertSessionEvent(sessionId, eventType, JSON.stringify(payload));
   };
 

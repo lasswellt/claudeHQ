@@ -257,6 +257,16 @@ describe('Agent-view session ingest', () => {
     expect(s.ended_at).toBeGreaterThan(0);
   });
 
+  it('re-files a session onto the machine whose agent now reports it', () => {
+    dal.applyAgentViewSnapshot('laptop', [info()]);
+    const r = dal.applyAgentViewSnapshot('devbox', [info()]);
+    expect(r.changedIds).toEqual([sid]);
+    expect(dal.getSession(sid)!.machine_id).toBe('devbox');
+    // The old machine's next snapshot no longer owns it, so it is not ended there.
+    expect(dal.applyAgentViewSnapshot('laptop', []).ended).toBe(0);
+    expect(dal.getSession(sid)!.status).toBe('running');
+  });
+
   it('never touches hub-sourced sessions', () => {
     dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 1 });
     dal.insertSession({ id: 'hub-1', machineId: 'm1', prompt: 'p', cwd: '/x', status: 'running' });
@@ -279,5 +289,49 @@ describe('Session attention_state', () => {
     db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('waiting', 'att-2');
     expect(dal.getSession('att-2')!.attention_state).toBe('waiting');
     expect(dal.listSessions().find((s) => s.id === 'att-2')!.attention_state).toBe('waiting');
+  });
+});
+
+describe('Hook session registration', () => {
+  const sid = '22222222-2222-4222-8222-222222222222';
+
+  it('creates the session on first sight and reports no move', () => {
+    expect(dal.ensureHookSession(sid, 'laptop', '/w')).toBeNull();
+    const s = dal.getSession(sid)!;
+    expect(s.machine_id).toBe('laptop');
+    expect(s.source).toBe('agent_view');
+  });
+
+  it('is a no-op for repeat hooks from the same machine', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    expect(dal.ensureHookSession(sid, 'laptop', '/w')).toBeNull();
+    expect(dal.getSession(sid)!.machine_id).toBe('laptop');
+  });
+
+  it('moves the session when a hook arrives from another machine', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    expect(dal.ensureHookSession(sid, 'devbox', '/w2')).toEqual({ movedFrom: 'laptop' });
+    const s = dal.getSession(sid)!;
+    expect(s.machine_id).toBe('devbox');
+    expect(s.cwd).toBe('/w2');
+  });
+
+  it('keeps the cwd when the moving hook carries none', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    dal.ensureHookSession(sid, 'devbox', '');
+    expect(dal.getSession(sid)!.cwd).toBe('/w');
+  });
+
+  it('does not move on hooks without a machine header', () => {
+    dal.ensureHookSession(sid, 'laptop', '/w');
+    expect(dal.ensureHookSession(sid, 'unknown', '/w')).toBeNull();
+    expect(dal.getSession(sid)!.machine_id).toBe('laptop');
+  });
+
+  it('never moves hub-launched sessions', () => {
+    dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 1 });
+    dal.insertSession({ id: sid, machineId: 'm1', prompt: 'p', cwd: '/x', status: 'running' });
+    expect(dal.ensureHookSession(sid, 'devbox', '/x')).toBeNull();
+    expect(dal.getSession(sid)!.machine_id).toBe('m1');
   });
 });
