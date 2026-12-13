@@ -40,6 +40,7 @@ export const agentRegisterSchema = z.object({
   version: z.string(),
   maxSessions: z.number(),
   os: z.string(),
+  sshHost: z.string().max(128).regex(/^[A-Za-z0-9._@-]+$/).optional(),
 });
 
 export const agentHeartbeatSchema = z.object({
@@ -203,6 +204,13 @@ export const agentViewSessionSchema = z.object({
   // Claude's own agent-view state string (done/blocked/failed/working/...); unknown values must not fail parsing.
   state: z.string().optional(),
   waitingFor: z.string().nullable().optional(),
+  tmux: z
+    .object({
+      socket: z.enum(['chq', 'default']),
+      session: z.string().max(128),
+      pane: z.string().regex(/^%\d+$/),
+    })
+    .optional(),
 });
 export type AgentViewSessionInfo = z.infer<typeof agentViewSessionSchema>;
 

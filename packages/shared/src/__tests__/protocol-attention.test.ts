@@ -3,6 +3,8 @@ import {
   attentionStateSchema,
   attentionItemSchema,
   agentViewSessionSchema,
+  agentRegisterSchema,
+  agentConfigSchema,
   hubToDashboardSchema,
   dashboardToHubSchema,
   hubToAgentSchema,
@@ -47,6 +49,25 @@ describe('attention protocol', () => {
     expect(agentViewSessionSchema.safeParse({ ...base, state: 'working', waitingFor: null }).success).toBe(true);
     expect(agentViewSessionSchema.safeParse({ ...base, state: 'blocked' }).success).toBe(true);
     expect(agentViewSessionSchema.safeParse({ ...base, state: 5 }).success).toBe(false);
+  });
+
+  it('agent view session carries optional tmux attach target', () => {
+    const base = { sessionId: uuid, kind: 'bg', status: 'running', cwd: '/x', startedAt: 1 };
+    const tmux = { socket: 'chq', session: 's', pane: '%12' };
+    expect(agentViewSessionSchema.safeParse({ ...base, tmux }).success).toBe(true);
+    expect(agentViewSessionSchema.safeParse({ ...base, tmux: { ...tmux, pane: '12' } }).success).toBe(false);
+    expect(agentViewSessionSchema.safeParse({ ...base, tmux: { ...tmux, socket: 'other' } }).success).toBe(false);
+  });
+
+  it('agent register and config carry optional sshHost', () => {
+    const reg = { type: 'agent:register', machineId: 'm', version: '1', maxSessions: 1, os: 'linux' };
+    expect(agentRegisterSchema.safeParse(reg).success).toBe(true);
+    expect(agentRegisterSchema.safeParse({ ...reg, sshHost: 'me@box.local' }).success).toBe(true);
+    expect(agentRegisterSchema.safeParse({ ...reg, sshHost: 'bad host; rm' }).success).toBe(false);
+    const cfg = { machineId: 'm', hubUrl: 'http://hub:7700' };
+    expect(agentConfigSchema.safeParse(cfg).success).toBe(true);
+    expect(agentConfigSchema.safeParse({ ...cfg, sshHost: 'box.local' }).success).toBe(true);
+    expect(agentConfigSchema.safeParse({ ...cfg, sshHost: 'a b' }).success).toBe(false);
   });
 
   it('hub:bg:reply enforces 64KiB limit', () => {
