@@ -17,7 +17,7 @@ Steps:
      on the target clone if missing, fetch, check out the same branch, fast-forward
   3. carry uncommitted changes (git diff), untracked files, and ignored files
      (minus dependency/build/cache directories)
-  4. copy the transcript, its session folder, and file-history
+  4. copy the transcript, its session folder, file-history, and the project's memory folder
   5. start `claude --resume <id>` in tmux -L chq on the target and check it stays up
   6. rename the local transcript to <id>.jsonl.moved
 
@@ -26,6 +26,8 @@ Options:
   --ask-permissions       resume without --dangerously-skip-permissions (approvals go to claudeHQ)
   --allow-worktrees       do not refuse when the repo has extra worktrees (they are NOT moved)
   --no-launch             copy everything but do not start the session on the target
+  --transcript-only       skip steps 2-3: the repo is already on the target (e.g. another
+                          moved session is running in it); requires the same commit there
   --dry-run               print what would happen, change nothing
   -h, --help              this text
 USAGE
@@ -35,6 +37,7 @@ HOST=devbox
 SKIP_PERMS=1
 ALLOW_WT=0
 LAUNCH=1
+TONLY=0
 DRY=0
 ID=""
 while [[ $# -gt 0 ]]; do
@@ -43,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     --ask-permissions) SKIP_PERMS=0; shift ;;
     --allow-worktrees) ALLOW_WT=1; shift ;;
     --no-launch) LAUNCH=0; shift ;;
+    --transcript-only) TONLY=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -103,7 +107,15 @@ say "target  $HOST"
 
 # ── 2. git parity ───────────────────────────────────────────────────
 IS_GIT=0
-if git -C "$CWD" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [[ $TONLY -eq 1 ]]; then
+  # The target checkout is in use; touch nothing in it, only confirm it is the same commit.
+  LOCAL_SHA="$(git -C "$CWD" rev-parse HEAD 2>/dev/null || true)"
+  REMOTE_SHA="$(remote "git -C $(printf '%q' "$CWD") rev-parse HEAD 2>/dev/null || true")"
+  [[ -n "$REMOTE_SHA" ]] || die "$CWD is not a git checkout on $HOST; run without --transcript-only"
+  [[ "$LOCAL_SHA" == "$REMOTE_SHA" ]] || die "$CWD is at ${REMOTE_SHA:0:9} on $HOST but ${LOCAL_SHA:0:9} here"
+  git -C "$CWD" diff --quiet HEAD || die "$CWD has uncommitted changes here; they would not move"
+  say "git     same commit on $HOST (${LOCAL_SHA:0:9}); repo left untouched"
+elif git -C "$CWD" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   IS_GIT=1
   TOP="$(git -C "$CWD" rev-parse --show-toplevel)"
   BRANCH="$(git -C "$TOP" rev-parse --abbrev-ref HEAD)"
@@ -172,6 +184,8 @@ run ssh -o BatchMode=yes "$HOST" "mkdir -p $(printf '%q' "$PROJ_DIR") ~/.claude/
 run rsync -a "$JSONL" "$HOST:$PROJ_DIR/"
 [[ -d "$PROJ_DIR/$ID" ]] && run rsync -a "$PROJ_DIR/$ID" "$HOST:$PROJ_DIR/"
 [[ -d "$CLAUDE_DIR/file-history/$ID" ]] && run rsync -a "$CLAUDE_DIR/file-history/$ID" "$HOST:.claude/file-history/"
+# The project's memory folder is shared by its sessions; add what the target lacks, overwrite nothing.
+[[ -d "$PROJ_DIR/memory" ]] && run rsync -a --ignore-existing "$PROJ_DIR/memory/" "$HOST:$PROJ_DIR/memory/"
 
 # ── 5. launch under claudeHQ ────────────────────────────────────────
 NAME="chq-${ID:0:8}"
