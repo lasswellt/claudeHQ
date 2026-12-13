@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentBgAttachedSchema } from '@chq/shared';
-import { resolveAttachState, type TmuxAttachState } from '../daemon.js';
+import { resolveAttachState, applyFitState, applyReconcileResult, type TmuxAttachState } from '../daemon.js';
 
 const ID = 'babd7721-4829-4908-a473-477d40bfd81f';
 const control: TmuxAttachState = { readonly: false, socket: 's', paneId: '%1', sharedSize: false };
@@ -39,5 +39,36 @@ describe('second attach keeps the live attach mode', () => {
     expect(agentBgAttachedSchema.parse({ type: 'agent:bg:attached', sessionId: ID, mode: 'readonly' }).mode).toBe('readonly');
     expect(agentBgAttachedSchema.safeParse({ type: 'agent:bg:attached', sessionId: ID }).success).toBe(true);
     expect(agentBgAttachedSchema.safeParse({ type: 'agent:bg:attached', sessionId: ID, mode: 'x' }).success).toBe(false);
+  });
+});
+
+describe('size ownership state', () => {
+  const base: TmuxAttachState = { readonly: false, socket: 'chq', paneId: '%1', sharedSize: true, autoShared: true };
+
+  it('Fit sets fitRequested and clears sharedSize and autoShared', () => {
+    const r = applyFitState(base);
+    expect(r).toMatchObject({ fitRequested: true, sharedSize: false, autoShared: false });
+  });
+
+  it('applies a reconcile result', () => {
+    const r = applyReconcileResult(
+      { ...base, sharedSize: false, autoShared: false },
+      { sharedSize: true, autoShared: true, foreignClients: 1 },
+    );
+    expect(r).toMatchObject({ sharedSize: true, autoShared: true });
+  });
+
+  it('leaves state unchanged on a null result', () => {
+    expect(applyReconcileResult(base, null)).toBe(base);
+  });
+
+  it('keeps fitRequested while a real terminal is attached', () => {
+    const r = applyReconcileResult({ ...base, fitRequested: true }, { sharedSize: false, autoShared: false, foreignClients: 2 });
+    expect(r.fitRequested).toBe(true);
+  });
+
+  it('clears fitRequested when no real terminal is left', () => {
+    const r = applyReconcileResult({ ...base, fitRequested: true }, { sharedSize: false, autoShared: false, foreignClients: 0 });
+    expect(r.fitRequested).toBe(false);
   });
 });
