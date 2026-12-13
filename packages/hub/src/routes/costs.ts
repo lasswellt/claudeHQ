@@ -26,7 +26,7 @@ export async function costRoutes(app: FastifyInstance, db: Database.Database): P
     ORDER BY total_cost DESC
   `);
   const costByMachineStmt = db.prepare(`
-    SELECT m.display_name as machine_name, m.id as machine_id, COALESCE(SUM(sc.cost_usd), 0) as total_cost, COUNT(sc.session_id) as session_count
+    SELECT COALESCE(m.display_name, m.id) AS machine_name, m.id as machine_id, COALESCE(SUM(sc.cost_usd), 0) as total_cost, COUNT(sc.session_id) as session_count
     FROM machines m
     LEFT JOIN sessions s ON s.machine_id = m.id
     LEFT JOIN session_costs sc ON sc.session_id = s.id AND sc.created_at >= ?

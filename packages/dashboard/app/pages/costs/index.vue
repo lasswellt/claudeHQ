@@ -9,7 +9,7 @@ interface CostSummary {
   month: { cost: number };
 }
 
-interface CostByEntity { repo_name?: string; machine_name?: string; total_cost: number; session_count: number }
+interface CostByEntity { repo_id?: string; repo_name?: string; machine_id?: string; machine_name?: string; total_cost: number; session_count: number }
 interface DailyCost { day: string; cost: number; tokens: number }
 
 const summary = ref<CostSummary | null>(null);
@@ -125,7 +125,7 @@ function exportCsv(): void {
             <v-card-title>Cost by Repository</v-card-title>
             <v-card-text>
               <v-list v-if="byRepo.length > 0" density="compact">
-                <v-list-item v-for="item in byRepo" :key="item.repo_name">
+                <v-list-item v-for="item in byRepo" :key="item.repo_id">
                   <v-list-item-title>{{ item.repo_name || 'Unknown' }}</v-list-item-title>
                   <template #append>
                     <span class="font-weight-bold">{{ formatUsd(item.total_cost) }}</span>
@@ -142,7 +142,7 @@ function exportCsv(): void {
             <v-card-title>Cost by Machine</v-card-title>
             <v-card-text>
               <v-list v-if="byMachine.length > 0" density="compact">
-                <v-list-item v-for="item in byMachine" :key="item.machine_name">
+                <v-list-item v-for="item in byMachine" :key="item.machine_id">
                   <v-list-item-title>{{ item.machine_name || 'Unknown' }}</v-list-item-title>
                   <template #append>
                     <span class="font-weight-bold">{{ formatUsd(item.total_cost) }}</span>
