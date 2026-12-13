@@ -13,15 +13,18 @@ import SessionEventsTab from '../../components/session/SessionEventsTab.vue';
 import ApprovalBanner from '../../components/approval/ApprovalBanner.vue';
 import { useApprovalsStore } from '../../stores/approvals';
 import { formatElapsed } from '../../utils/elapsed';
+import { attachKind } from '../../utils/attachCommand';
+import { useMachinesStore } from '../../stores/machines';
 
 definePageMeta({ layout: 'default' });
 
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
+const machinesStore = useMachinesStore();
 const sessionId = computed(() => route.params.id as string);
 const session = computed(() => sessionsStore.sessionById.get(sessionId.value));
-type Panel = 'stop' | 'resume' | null;
+type Panel = 'stop' | 'resume' | 'terminal' | null;
 // Only one confirm strip or panel is open at a time.
 const openPanel = ref<Panel>(null);
 const resumePrompt = ref('');
@@ -33,6 +36,14 @@ let tabChosen = false;
 
 const isCompleted = computed(
   () => session.value?.status === 'completed' || session.value?.status === 'failed',
+);
+
+const machine = computed(() =>
+  session.value ? machinesStore.machineById.get(session.value.machine_id) : undefined,
+);
+const touch = computed(() => window.matchMedia('(pointer: coarse)').matches);
+const canAttachFromTerminal = computed(
+  () => !!session.value && attachKind(session.value) !== null && !isCompleted.value,
 );
 
 const isAgentView = computed(() => session.value?.source === 'agent_view');
@@ -330,6 +341,14 @@ async function resumeSession(): Promise<void> {
           Resume
         </v-btn>
         <v-btn
+          v-if="canAttachFromTerminal"
+          variant="tonal"
+          prepend-icon="mdi-console-line"
+          @click="openPanel = 'terminal'"
+        >
+          Terminal
+        </v-btn>
+        <v-btn
           v-if="!viewOnly && (isAgentView || isRunning)"
           :disabled="stopping"
           color="error"
@@ -379,6 +398,13 @@ async function resumeSession(): Promise<void> {
           </v-btn>
         </div>
       </section>
+      <ConsoleAttachPanel
+        v-else-if="openPanel === 'terminal' && session"
+        :session="session"
+        :machine="machine"
+        :touch="touch"
+        @close="closePanel"
+      />
     </div>
 
     <v-alert
