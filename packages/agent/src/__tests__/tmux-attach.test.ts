@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { planTmuxAttach, fitOwnClient, checkPaneRoot, PaneRootCache } from '../tmux-attach.js';
+import { planTmuxAttach, fitOwnClient, planSizeReconcile, reconcileSharedSize, checkPaneRoot, PaneRootCache } from '../tmux-attach.js';
 
 const pane = { socket: 'chq', paneId: '%3' } as const;
 
@@ -52,6 +52,91 @@ describe('fitOwnClient', () => {
     );
     expect(ok).toBe(false);
     expect(ran).toEqual([]);
+  });
+});
+
+describe('planSizeReconcile', () => {
+  const base = {
+    readonly: false,
+    fitRequested: false,
+    autoShared: false,
+    sharedSize: false,
+    ownClientFound: true,
+    foreignClients: 1,
+  };
+  it('ignores when a real terminal is present', () => {
+    expect(planSizeReconcile(base)).toBe('ignore');
+  });
+  it.each([
+    ['readonly', { readonly: true }],
+    ['fit requested', { fitRequested: true }],
+    ['own client missing', { ownClientFound: false }],
+    ['already shared', { sharedSize: true }],
+    ['no foreign clients', { foreignClients: 0 }],
+  ])('does not ignore: %s', (_n, patch) => {
+    expect(planSizeReconcile({ ...base, ...patch })).toBe('none');
+  });
+  it('restores when auto-shared and the last real terminal left', () => {
+    expect(planSizeReconcile({ ...base, sharedSize: true, autoShared: true, foreignClients: 0 })).toBe('restore');
+  });
+  it('keeps auto-shared while a real terminal remains', () => {
+    expect(planSizeReconcile({ ...base, sharedSize: true, autoShared: true, foreignClients: 2 })).toBe('none');
+  });
+  it('does not restore a plan-set shared size', () => {
+    expect(planSizeReconcile({ ...base, sharedSize: true, foreignClients: 0 })).toBe('none');
+  });
+});
+
+describe('reconcileSharedSize', () => {
+  const state = { readonly: false, fitRequested: false, sharedSize: false, autoShared: false };
+  const own = { tty: '/dev/pts/4', pid: 100 };
+  const agentOther = { tty: '/dev/pts/5', pid: 101 };
+  const real = { tty: '/dev/pts/9', pid: 900 };
+  function setup(clients: { tty: string; pid: number }[]) {
+    const ran: string[][] = [];
+    return {
+      ran,
+      deps: { listClients: async () => clients, run: async (c: string, a: string[]) => void ran.push([c, ...a]) },
+    };
+  }
+  const args = { socket: 'chq', paneId: '%3', ownPid: 100, agentPids: [100, 101], state };
+
+  it('runs ignore-size when a real terminal is attached', async () => {
+    const { deps, ran } = setup([own, real]);
+    const r = await reconcileSharedSize(deps, args);
+    expect(r).toEqual({ sharedSize: true, autoShared: true, foreignClients: 1 });
+    expect(ran).toEqual([['tmux', '-L', 'chq', 'refresh-client', '-t', '/dev/pts/4', '-f', 'ignore-size']]);
+  });
+  it('ignores agent pids', async () => {
+    const { deps, ran } = setup([own, agentOther]);
+    expect(await reconcileSharedSize(deps, args)).toBeNull();
+    expect(ran).toEqual([]);
+  });
+  it('restores when the last real terminal left', async () => {
+    const { deps, ran } = setup([own, agentOther]);
+    const r = await reconcileSharedSize(deps, { ...args, state: { ...state, sharedSize: true, autoShared: true } });
+    expect(r).toEqual({ sharedSize: false, autoShared: false, foreignClients: 0 });
+    expect(ran).toEqual([['tmux', '-L', 'chq', 'refresh-client', '-t', '/dev/pts/4', '-f', '!ignore-size']]);
+  });
+  it('does nothing when readonly, after Fit, or own client missing', async () => {
+    for (const [clients, st] of [
+      [[own, real], { ...state, readonly: true }],
+      [[own, real], { ...state, fitRequested: true }],
+      [[real], state],
+    ] as const) {
+      const { deps, ran } = setup([...clients]);
+      expect(await reconcileSharedSize(deps, { ...args, state: st })).toBeNull();
+      expect(ran).toEqual([]);
+    }
+  });
+  it('returns null when tmux fails', async () => {
+    const deps = {
+      listClients: async () => [own, real],
+      run: async () => {
+        throw new Error('boom');
+      },
+    };
+    expect(await reconcileSharedSize(deps, args)).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isWithinRoot } from './attach-pool.js';
-import { tmuxAttachCommand, tmuxFitCommand, type TmuxPane } from './tmux.js';
+import { tmuxAttachCommand, tmuxFitCommand, tmuxIgnoreSizeCommand, type TmuxPane } from './tmux.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -61,6 +61,83 @@ export async function fitOwnClient(
   return true;
 }
 
+export interface SizeReconcileInput {
+  readonly: boolean;
+  /** the user asked to fit (Fit undoes size-neutrality for good) */
+  fitRequested: boolean;
+  /** this code set ignore-size (not the attach plan, not undone by Fit) */
+  autoShared: boolean;
+  /** our client is currently size-neutral */
+  sharedSize: boolean;
+  ownClientFound: boolean;
+  /** attached clients that are not claudeHQ attach clients */
+  foreignClients: number;
+}
+
+/**
+ * Decides whether our tmux client should stop driving the window size ('ignore'),
+ * resume driving it ('restore'), or be left alone ('none').
+ */
+export function planSizeReconcile(i: SizeReconcileInput): 'ignore' | 'restore' | 'none' {
+  if (!i.readonly && !i.fitRequested && i.ownClientFound && !i.sharedSize && i.foreignClients > 0) {
+    return 'ignore';
+  }
+  if (i.autoShared && i.foreignClients === 0) return 'restore';
+  return 'none';
+}
+
+export interface SizeReconcileState {
+  readonly: boolean;
+  fitRequested: boolean;
+  sharedSize: boolean;
+  autoShared: boolean;
+}
+
+export interface SizeReconcileResult {
+  sharedSize: boolean;
+  autoShared: boolean;
+  foreignClients: number;
+}
+
+/**
+ * Lists the session's clients and flips our client between size-neutral and size-driving.
+ * Every client whose pid is not in `agentPids` (all live attach-pool pids) is a real terminal.
+ * @returns the new state, or null when nothing changed or tmux failed (never throws)
+ */
+export async function reconcileSharedSize(
+  deps: FitDeps,
+  args: {
+    socket: string;
+    paneId: string;
+    ownPid: number;
+    agentPids: ReadonlySet<number> | readonly number[];
+    state: SizeReconcileState;
+  },
+): Promise<SizeReconcileResult | null> {
+  try {
+    const agentPids = new Set(args.agentPids);
+    const clients = await deps.listClients(args.socket, args.paneId);
+    const own = clients.find((c) => c.pid === args.ownPid);
+    const foreignClients = clients.filter((c) => !agentPids.has(c.pid)).length;
+    const action = planSizeReconcile({
+      ...args.state,
+      ownClientFound: own !== undefined,
+      foreignClients,
+    });
+    if (!own || action === 'none') return null;
+    if (action === 'ignore') {
+      const cmd = tmuxIgnoreSizeCommand(args.socket, own.tty);
+      await deps.run(cmd.command, cmd.args);
+      return { sharedSize: true, autoShared: true, foreignClients };
+    }
+    const cmd = tmuxFitCommand(args.socket, own.tty);
+    await deps.run(cmd.command, cmd.args);
+    return { sharedSize: false, autoShared: false, foreignClients };
+  } catch {
+    return null;
+  }
+}
+
 export type PaneRootResult = { ok: true } | { ok: false; reason: string };
 
 export interface PaneRootDeps {
@@ -92,7 +169,10 @@ export async function checkPaneRoot(
 }
 
 /** Reads `#{pane_current_path}` via tmux (argv, no shell). Null when the pane is gone. */
-export async function readTmuxPanePath(socket: TmuxPane['socket'], paneId: string): Promise<string | null> {
+export async function readTmuxPanePath(
+  socket: TmuxPane['socket'],
+  paneId: string,
+): Promise<string | null> {
   // tmuxAttachCommand validates socket and pane id; its args before `attach-session` are the socket args.
   const { command, args } = tmuxAttachCommand({ socket, paneId }, {});
   const sock = args.slice(0, args.indexOf('attach-session'));

@@ -230,6 +230,21 @@ export function tmuxFitCommand(
   };
 }
 
+/**
+ * argv that makes our client size-neutral (ignore-size) so it stops driving the window size.
+ * @throws Error on an invalid socket or client tty
+ */
+export function tmuxIgnoreSizeCommand(
+  socket: string,
+  clientTty: string,
+): { command: string; args: string[] } {
+  if (!CLIENT_TTY_PATTERN.test(clientTty)) throw new Error('invalid tmux client tty');
+  return {
+    command: 'tmux',
+    args: [...socketArgs(socket), 'refresh-client', '-t', clientTty, '-f', 'ignore-size'],
+  };
+}
+
 /** Parses `list-clients -F '#{client_tty}\t#{client_pid}'` output; malformed lines are skipped. */
 export function parseTmuxClients(stdout: string): { tty: string; pid: number }[] {
   const clients: { tty: string; pid: number }[] = [];
