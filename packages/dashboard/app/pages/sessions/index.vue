@@ -11,7 +11,8 @@ const router = useRouter();
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const search = ref('');
-const tab = ref('all');
+// Open on what needs watching: waiting and running together.
+const tab = ref('active');
 const machineFilter = ref<string>('');
 const now = ref(Math.floor(Date.now() / 1000));
 const { onMessage } = useWebSocket();
@@ -35,11 +36,22 @@ onUnmounted(() => {
   for (const off of unsubscribers.splice(0)) off();
 });
 
+// Waiting first; a session in both groups is listed once.
+const activeSessions = computed(() => {
+  const seen = new Set<string>();
+  return [...sessionsStore.waitingSessions, ...sessionsStore.runningSessions].filter((s) => {
+    if (seen.has(s.id)) return false;
+    seen.add(s.id);
+    return true;
+  });
+});
+
 const tabItems = computed(() => [
-  { key: 'all', label: 'All', count: sessionsStore.groupCounts.all },
+  { key: 'active', label: 'Active', count: activeSessions.value.length },
   { key: 'waiting', label: 'Waiting', count: sessionsStore.groupCounts.waiting },
   { key: 'running', label: 'Running', count: sessionsStore.groupCounts.running },
   { key: 'finished', label: 'Finished', count: sessionsStore.groupCounts.finished },
+  { key: 'all', label: 'All', count: sessionsStore.groupCounts.all },
 ]);
 
 function machineName(id: string): string {
@@ -96,14 +108,13 @@ async function startSession(): Promise<void> {
 // CAP-010: start from the tab's group, narrow by the store's selected tags,
 // then layer machine and search filters on top.
 const filteredSessions = computed(() => {
-  const group =
-    tab.value === 'waiting'
-      ? sessionsStore.waitingSessions
-      : tab.value === 'running'
-        ? sessionsStore.runningSessions
-        : tab.value === 'finished'
-          ? sessionsStore.finishedSessions
-          : sessionsStore.sessions;
+  const groups: Record<string, typeof sessionsStore.sessions> = {
+    active: activeSessions.value,
+    waiting: sessionsStore.waitingSessions,
+    running: sessionsStore.runningSessions,
+    finished: sessionsStore.finishedSessions,
+  };
+  const group = groups[tab.value] ?? sessionsStore.sessions;
   const tagged = new Set(sessionsStore.filteredSessions.map((s) => s.id));
   let result = group.filter((s) => tagged.has(s.id));
 
