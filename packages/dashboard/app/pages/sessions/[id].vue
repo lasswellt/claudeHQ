@@ -9,6 +9,7 @@ import TerminalView from '../../components/terminal/TerminalView.vue';
 import TerminalInput from '../../components/terminal/TerminalInput.vue';
 import TerminalKeyBar from '../../components/terminal/TerminalKeyBar.vue';
 import { stopMode } from '../../utils/stopMode';
+import { displayState } from '../../utils/sessionState';
 import SessionEventsTab from '../../components/session/SessionEventsTab.vue';
 import ApprovalBanner from '../../components/approval/ApprovalBanner.vue';
 import { useApprovalsStore } from '../../stores/approvals';
@@ -164,7 +165,7 @@ function sentenceCase(value: string): string {
 const readoutItems = computed<ReadoutItem[]>(() => {
   const s = session.value;
   if (!s) return [];
-  const state = s.attention_state ?? s.agent_status ?? s.status;
+  const state = displayState(s);
   const tone: StatusTone | undefined =
     s.status === 'failed' ? 'fault' : s.status === 'running' ? 'accent' : undefined;
   const start = s.started_at ?? s.created_at;
@@ -343,10 +344,10 @@ async function resumeSession(): Promise<void> {
         <v-btn
           v-if="canAttachFromTerminal"
           variant="tonal"
-          prepend-icon="mdi-console-line"
+          prepend-icon="mdi-laptop"
           @click="openPanel = 'terminal'"
         >
-          Terminal
+          Attach locally
         </v-btn>
         <v-btn
           v-if="!viewOnly && (isAgentView || isRunning)"
