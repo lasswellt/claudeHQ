@@ -2,7 +2,8 @@ import { EventEmitter } from 'node:events';
 import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
-import { agentToHubSchema, type HubToAgentMessage } from '@chq/shared';
+import { agentToHubSchema, type agentRegisterSchema, type HubToAgentMessage } from '@chq/shared';
+import type { z } from 'zod';
 import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
 import type { AttentionEngine } from '../attention/engine.js';
@@ -201,7 +202,7 @@ export class AgentHandler {
 
   private handleRegister(
     socket: WebSocket,
-    msg: { machineId: string; version: string; maxSessions: number; os: string },
+    msg: z.infer<typeof agentRegisterSchema>,
   ): void {
     // Clear any pending offline timer
     const timer = this.offlineTimers.get(msg.machineId);
@@ -218,6 +219,7 @@ export class AgentHandler {
       status: 'online',
       maxSessions: msg.maxSessions,
       meta: JSON.stringify({ version: msg.version, os: msg.os, arch: process.arch }),
+      sshHost: msg.sshHost,
     });
 
     const registeredMachine = this.dal.getMachine(msg.machineId);

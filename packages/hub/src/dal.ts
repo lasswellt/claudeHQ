@@ -21,14 +21,15 @@ export function createDAL(db: Database.Database) {
   // ── Machines ────────────────────────────────────────────────
 
   const upsertMachineStmt = db.prepare(`
-    INSERT INTO machines (id, display_name, last_seen, status, max_sessions, meta)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO machines (id, display_name, last_seen, status, max_sessions, meta, ssh_host)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       display_name = COALESCE(excluded.display_name, machines.display_name),
       last_seen = excluded.last_seen,
       status = excluded.status,
       max_sessions = excluded.max_sessions,
-      meta = COALESCE(excluded.meta, machines.meta)
+      meta = COALESCE(excluded.meta, machines.meta),
+      ssh_host = COALESCE(excluded.ssh_host, machines.ssh_host)
   `);
 
   const getMachineStmt = db.prepare('SELECT * FROM machines WHERE id = ?');
@@ -279,6 +280,7 @@ export function createDAL(db: Database.Database) {
       status: string;
       maxSessions: number;
       meta?: string;
+      sshHost?: string;
     }): void {
       upsertMachineStmt.run(
         machine.id,
@@ -287,6 +289,7 @@ export function createDAL(db: Database.Database) {
         machine.status,
         machine.maxSessions,
         machine.meta ?? null,
+        machine.sshHost ?? null,
       );
     },
 
@@ -601,6 +604,7 @@ function parseMachineRow(row: Record<string, unknown>): MachineRecord {
     last_seen: row.last_seen as number,
     status: row.status as 'online' | 'offline',
     max_sessions: row.max_sessions as number,
+    ssh_host: (row.ssh_host as string | null) ?? null,
     meta: row.meta
       ? (JSON.parse(row.meta as string) as { version: string; os: string; arch: string })
       : undefined,
