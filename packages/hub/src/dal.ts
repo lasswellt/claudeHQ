@@ -76,6 +76,7 @@ export function createDAL(db: Database.Database) {
   const listFinishedUnreviewedStmt = db.prepare(`
     SELECT * FROM sessions
     WHERE status IN ('completed', 'failed', 'cancelled')
+      AND kind IS NOT 'terminal'
       AND ended_at >= ? AND reviewed_at IS NULL
     ORDER BY ended_at DESC, created_at DESC
     LIMIT ?
@@ -97,7 +98,11 @@ export function createDAL(db: Database.Database) {
   `);
 
   const updateSessionStatusStmt = db.prepare(
-    'UPDATE sessions SET status = ?, last_activity_at = ? WHERE id = ?',
+    `UPDATE sessions SET
+      status = @status,
+      last_activity_at = @now,
+      ended_at = CASE WHEN @status IN ('completed', 'failed', 'cancelled') THEN COALESCE(ended_at, @now) ELSE ended_at END
+    WHERE id = @id`,
   );
 
   // ── Agent-view sessions ─────────────────────────────────────
@@ -493,7 +498,7 @@ export function createDAL(db: Database.Database) {
     },
 
     updateSessionStatus(id: string, status: string): void {
-      updateSessionStatusStmt.run(status, Math.floor(Date.now() / 1000), id);
+      updateSessionStatusStmt.run({ status, now: Math.floor(Date.now() / 1000), id });
     },
 
     // Queue
