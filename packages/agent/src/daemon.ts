@@ -145,6 +145,7 @@ export class Daemon {
       version: '0.1.0',
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
+      sshHost: config.sshHost ?? os.hostname(),
       onMessage: (msg) => this.handleHubMessage(msg),
     });
   }
