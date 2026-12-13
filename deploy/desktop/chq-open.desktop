@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=CHQ Open
+Comment=Open a claudeHQ session in a terminal over ssh
+# @CHQ_OPEN@ is replaced with the installed path of chq-open by the installer.
+Exec=@CHQ_OPEN@ %u
+NoDisplay=true
+Terminal=false
+MimeType=x-scheme-handler/chq;
