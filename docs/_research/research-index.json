@@ -386,5 +386,29 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-12-13_local-terminal-attach.md"
+  },
+  {
+    "slug": "dashboard-review-fixes",
+    "title": "Dashboard review fixes: root causes and the smallest correct change for each",
+    "date": "2026-12-13",
+    "tags": [
+      "dashboard",
+      "hub",
+      "agent",
+      "session-lifecycle",
+      "attention",
+      "layout",
+      "costs",
+      "machines",
+      "help"
+    ],
+    "packages": [
+      "dashboard",
+      "hub",
+      "agent",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_dashboard-review-fixes.md"
   }
 ]

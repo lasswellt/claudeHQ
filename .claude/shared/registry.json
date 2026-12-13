@@ -1,8 +1,8 @@
 {
   "lastResearch": {
-    "slug": "local-terminal-attach",
+    "slug": "dashboard-review-fixes",
     "date": "2026-12-13",
-    "topic": "Attach a local Omarchy terminal to claudeHQ sessions, with a dashboard instructions button"
+    "topic": "Root causes and fixes for the dashboard review findings, including session page sizing"
   },
   "lastExecution": {
     "skill": "sprint-plan",
