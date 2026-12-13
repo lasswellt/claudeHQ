@@ -124,4 +124,59 @@ run "chq://attach?machine=nope&kind=tmux&socket=chq&pane=1"
 has notify-send; check "real refusal calls notify-send" $?
 
 bash -n "$H"; check "bash -n chq-open" $?
+
+# --- install-desktop-handler.sh: temp HOME, stub xdg-mime/update-desktop-database, never the real home ---
+I="$ROOT/scripts/install-desktop-handler.sh"
+bash -n "$I"; check "bash -n install-desktop-handler.sh" $?
+IH="$TMP/ihome"; IB="$TMP/ibin"; ILOG="$TMP/ilog"
+mkdir -p "$IH" "$IB"
+for name in xdg-mime update-desktop-database; do
+  printf '#!/usr/bin/env bash\necho "%s $*" >> "%s"\n' "$name" "$ILOG" > "$IB/$name"
+  chmod +x "$IB/$name"
+done
+for n in bash env sed grep cat rm mkdir mktemp install chmod dirname id; do ln -sf "$(type -P $n)" "$IB/$n"; done
+inst() { env -i HOME="$IH" PATH="$IB" "$BASH" "$I" "$@" >"$TMP/iout" 2>"$TMP/ierr"; }
+IHOSTS="$IH/.config/chq/hosts"
+
+: > "$ILOG"
+inst --host devbox=me@devbox.lan
+[ $? -eq 0 ] && [ -x "$IH/.local/bin/chq-open" ] && [ -f "$IH/.local/share/applications/chq-open.desktop" ]
+check "install writes handler and desktop entry" $?
+grep -qxF "Exec=$IH/.local/bin/chq-open %u" "$IH/.local/share/applications/chq-open.desktop" && ! grep -q '@CHQ_OPEN@' "$IH/.local/share/applications/chq-open.desktop"
+check "desktop Exec has the absolute installed path" $?
+grep -qxF 'devbox=me@devbox.lan' "$IHOSTS" && head -n1 "$IHOSTS" | grep -q '^#'
+check "hosts file has comment header and the --host line" $?
+grep -qxF 'xdg-mime default chq-open.desktop x-scheme-handler/chq' "$ILOG" && grep -q '^update-desktop-database ' "$ILOG"
+check "xdg-mime and update-desktop-database ran" $?
+grep -q 'chq://attach?machine=devbox' "$TMP/iout"; check "prints a test link" $?
+
+before="$(cat "$IHOSTS")"; inst --host devbox=me@devbox.lan
+[ $? -eq 0 ] && [ "$(cat "$IHOSTS")" = "$before" ]
+check "re-run is idempotent" $?
+
+printf 'other=keep@me\n' >> "$IHOSTS"
+inst --host devbox=new@devbox.lan
+[ $? -eq 0 ] && grep -qxF 'devbox=new@devbox.lan' "$IHOSTS" && ! grep -qF 'me@devbox.lan' "$IHOSTS" && grep -qxF 'other=keep@me' "$IHOSTS" && [ "$(grep -c '^devbox=' "$IHOSTS")" -eq 1 ]
+check "--host replaces only that machine's line" $?
+inst
+[ $? -eq 0 ] && grep -qxF 'other=keep@me' "$IHOSTS"
+check "install without --host keeps existing hosts" $?
+
+before="$(cat "$IHOSTS")"
+for bad in 'x=-oProxyCommand' '-x=host' 'a b=host' 'noequals' 'm=h;id' 'm=$(id)'; do
+  inst --host "$bad"; [ $? -ne 0 ] && [ "$(cat "$IHOSTS")" = "$before" ]
+  check "bad --host refused: $bad" $?
+done
+
+# A machine with no xdg-mime still installs, with a warning.
+mkdir -p "$TMP/ibin2"; for n in bash env sed grep cat rm mkdir mktemp install chmod dirname id; do ln -sf "$(type -P $n)" "$TMP/ibin2/$n"; done
+env -i HOME="$TMP/ihome2" PATH="$TMP/ibin2" "$BASH" "$I" >"$TMP/iout" 2>"$TMP/ierr"
+[ $? -eq 0 ] && grep -q 'xdg-mime not found' "$TMP/ierr" && [ -x "$TMP/ihome2/.local/bin/chq-open" ]
+check "missing xdg-mime warns and still installs" $?
+
+inst --uninstall
+[ $? -eq 0 ] && [ ! -e "$IH/.local/bin/chq-open" ] && [ ! -e "$IH/.local/share/applications/chq-open.desktop" ] && [ -f "$IHOSTS" ]
+check "--uninstall removes both files, keeps hosts" $?
+inst --uninstall; check "--uninstall twice is fine" $?
+
 exit "$fail"
