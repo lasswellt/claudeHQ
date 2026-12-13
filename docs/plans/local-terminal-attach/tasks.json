@@ -1,0 +1,635 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "local-terminal-attach",
+  "updated": "2026-12-13T17:37:39Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Protocol carries a session's tmux attach target and a machine's ssh host",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/config.ts",
+        "packages/shared/src/__tests__/protocol-attention.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE 'sshHost' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'sshHost' packages/shared/src/config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'tmux: *[A-Za-z.]+' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-attention.test.ts src/__tests__/protocol.test.ts src/__tests__/config.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Rec 1. agentViewSessionSchema gains optional tmux:{socket:enum(chq,default),session:string max 128,pane:/^%\\d+$/}. agentRegisterSchema and agentConfigSchema gain optional sshHost (string max 128, /^[A-Za-z0-9._@-]+$/). No os.hostname() default in shared (browser entry). Tests: parse with and without the fields, reject bad pane and bad sshHost."
+    },
+    {
+      "id": "T-002",
+      "title": "Session and machine records expose tmux_target and ssh_host to the dashboard",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/types.ts",
+        "packages/shared/src/__tests__/types.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'tmux_target' packages/shared/src/types.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'ssh_host' packages/shared/src/types.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/types.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "sessionRecordSchema gains tmux_target: {socket,session,pane}|null optional (reuse the schema exported by T-001); machineRecordSchema gains ssh_host: string|null optional. Snake_case like the other record fields. Zod strips unknown keys, so without this WS session:updated/machine:updated drop the fields."
+    },
+    {
+      "id": "T-003",
+      "title": "Agent reports the tmux socket, session and pane for sessions that live in tmux",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/tmux.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/tmux.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export function tmuxTargetOf' packages/agent/src/tmux.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "[ \"$(grep -c 'tmuxTargetOf(' packages/agent/src/daemon.ts)\" -ge 2 ]",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/agent/src/tmux.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/agent && npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/tmux.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Add exported pure helper tmuxTargetOf(pane: TmuxPane) -> {socket, session, pane} in tmux.ts and use it at both fill sites in Daemon.syncBgSessions (claude sessions with a pane from findPaneForPid, daemon.ts ~689-706; terminal panes ~733-742). bg sessions without a pane carry no tmux field. Unit-test the helper in tmux.test.ts."
+    },
+    {
+      "id": "T-004",
+      "title": "Agent sends its ssh host when it registers (config sshHost, default the hostname)",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/ws-client.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/ws-client-register.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export function buildRegisterMessage' packages/agent/src/ws-client.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'sshHost' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/agent/src/ws-client.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/agent && npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/ws-client-register.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Extract exported pure buildRegisterMessage(opts) in ws-client.ts (used by the on-open send) and add sshHost?: string to WsClientOptions. Daemon passes sshHost: config.sshHost ?? os.hostname(). New test asserts the payload parses with agentRegisterSchema, includes sshHost when given and omits it when not.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"agent:register\" packages/agent/src",
+        "candidates": [
+          {
+            "path": "packages/agent/src/__tests__/ws-client-url.test.ts",
+            "verdict": "tests only resolveAgentWsUrl; register payload has no test"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-005",
+      "title": "Hub stores each session's tmux target and broadcasts when it changes",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/023_attach_target.sql",
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/__tests__/dal.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/hub/src/migrations/023_attach_target.sql",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -qE 'tmux_target' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/hub && npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/hub && npx vitest run src/__tests__/dal.test.ts src/__tests__/sessions-agent-view.test.ts src/__tests__/hook-machine-move.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Migration 023 adds sessions.tmux_target TEXT and machines.ssh_host TEXT (both nullable; ssh_host is used by T-006). upsertAgentViewStmt writes tmux_target as JSON with stable key order (socket, session, pane) or NULL, on insert and on conflict; upsertAgentView change detection includes it so a target change alone yields a changed id; parseSessionRow returns tmux_target parsed (null on bad JSON). Tests in dal.test.ts 'Agent-view session ingest': column exists, stored and parsed, cleared when the agent stops reporting it, changedIds on target change only.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/hub/src/migrations; rg -n tmux_target packages",
+        "candidates": [
+          {
+            "path": "packages/hub/src/migrations/022_session_facts.sql",
+            "verdict": "latest migration; column-add pattern to follow, different columns"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-006",
+      "title": "Hub keeps the ssh host an agent registers with and serves it on the machine record",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/agent-handler-reconnect.test.ts"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'ssh_host' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'sshHost' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/hub && npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/hub && npx vitest run src/__tests__/agent-handler-reconnect.test.ts src/__tests__/dal.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "handleRegister accepts sshHost (use the inferred register type instead of the inline one) and passes it to the machine upsert; upsertMachine writes machines.ssh_host with COALESCE(excluded, existing) so an older agent that omits it does not clear it; the machine record parser returns ssh_host (null when unset). Test: register with sshHost then GET/DAL machine shows it; re-register without it keeps it."
+    },
+    {
+      "id": "T-007",
+      "title": "Dashboard builds the exact attach command and chq:// link for a session",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/utils/attachCommand.ts",
+        "packages/dashboard/app/utils/__tests__/attachCommand.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export function buildAttachCommand' packages/dashboard/app/utils/attachCommand.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export function buildAttachUrl' packages/dashboard/app/utils/attachCommand.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}|Not implemented|PLACEHOLDER' packages/dashboard/app/utils/attachCommand.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm exec eslint packages/dashboard/app/utils/attachCommand.ts --max-warnings 0)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/dashboard && npx vitest run app/utils/__tests__/attachCommand.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"'background'\" packages/dashboard/app/utils/attachCommand.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Pure functions, explicit imports only (no Nuxt auto-imports under Vitest). attachKind(session) -> 'tmux' | 'bg' | null: tmux when session.tmux_target is set; bg when source==='agent_view' && kind==='background' (the value Claude reports; see packages/agent/src/__tests__/fixtures/claude-agents.json) and no target; null otherwise (legacy node-pty) and null for a session whose status is not running. buildAttachCommand(session, host) -> string | null. tmux: when the tmux session name matches ^chq-[0-9a-f]{8}(-[0-9a-f]{4})?$ => ssh -t <host> tmux -L chq attach -t '=<name>'; any other name => attach -t '%<N>' using the pane id; socket 'default' omits -L chq. bg: ssh -t <host> claude attach <session id>. buildAttachUrl(session) -> string | null, never containing a host: chq://attach?machine=<machine id>&kind=tmux&socket=<chq|default>&target=<chq-name> for chq-named sessions, ...&kind=tmux&socket=<s>&pane=<N digits only> otherwise, and chq://attach?machine=<id>&kind=bg&id=<uuid> for bg. These parameter names and value shapes are the contract with deploy/desktop/chq-open (T-010). isValidSshHost(host): ^[A-Za-z0-9._@-]{1,128}$ and not starting with '-'; both builders return null for an invalid host, machine id (^[A-Za-z0-9._-]{1,64}$), pane id or session id. defaultSshHost(machine, machineId) = machine?.ssh_host ?? machineId (works when the machine record is not loaded). Tests cover every branch plus hostile values (spaces, quotes, leading dash, $()) never reaching the output. Test fixtures must use the real kind values ('background', 'interactive', 'terminal'), never 'bg'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"clipboard|tmux attach|chq://\" packages/dashboard/app",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/utils/stopMode.ts",
+            "verdict": "pure util + test pattern to follow; unrelated logic"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "Attach panel shows the command with Copy, an editable ssh host, an Open in terminal link and setup steps",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/AttachPanel.vue",
+        "packages/dashboard/app/components/console/__tests__/attach-panel.test.ts"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/dashboard/app/components/console/AttachPanel.vue",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -qE 'navigator\\.clipboard' packages/dashboard/app/components/console/AttachPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'buildAttachUrl' packages/dashboard/app/components/console/AttachPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '<v-|mdi-|border-radius|#[0-9a-fA-F]{6}\\b' packages/dashboard/app/components/console/AttachPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}|Not implemented|PLACEHOLDER' packages/dashboard/app/components/console/AttachPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/dashboard && npx vitest run app/components/console/__tests__/attach-panel.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Console part (auto-registered as <ConsoleAttachPanel>): plain HTML + scoped CSS with theme variables, no Vuetify, no mdi icons, no border-radius, touch targets >= 44px, explicit vue imports. Props: session (SessionRecord), machine (MachineRecord | undefined), touch (boolean). Emits: close. Content: (1) the command from buildAttachCommand in a <code> box and a Copy button using navigator.clipboard.writeText with a 'Copied' state and a visible fallback message when the clipboard API is missing or rejects; (2) a labelled 'ssh host' text input, initial value localStorage 'chq.sshHost.<machineId>' else defaultSshHost(machine), saved on change with guarded storage access (pattern in stores/review.ts), invalid host shows an inline error and disables Copy and the link; (3) an 'Open in terminal' <a href> from buildAttachUrl, hidden when touch is true; (4) a collapsed 'Set up one-click open on this laptop' section with the install command 'scripts/install-desktop-handler.sh', the '~/.config/chq/hosts' note, and the Chrome 'Always allow' note; (5) one line: your terminal takes over the window size while you type in it; use Fit to this screen to take it back; (6) a Close button. When buildAttachCommand returns null because the session has no attach target, show 'This session cannot be attached from a terminal'. Tests (mount with @vue/test-utils, stub navigator.clipboard and localStorage via vi.stubGlobal): command text for tmux and bg sessions, copy calls writeText with the exact command, host edit persists per machine and changes the command, invalid host disables copy and link, link hidden on touch, link href has no host.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/dashboard/app/components/console; rg -n clipboard packages/dashboard/app",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/components/console/ConfirmStrip.vue",
+            "verdict": "strip styling and 44px buttons to match; no command box or input"
+          },
+          {
+            "path": "packages/dashboard/app/components/console/FactsPanel.vue",
+            "verdict": "collapsed-section pattern to follow"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-009",
+      "title": "Session page has a Terminal button that opens the attach panel",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"openPanel === 'terminal'\" 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'ConsoleAttachPanel' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'attachKind' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'useMachinesStore' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/dashboard && npx vitest run --reporter=dot)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Add 'terminal' to the Panel union; header button 'Terminal' (v-btn like its neighbours) shown when attachKind(session) is not null and the session is not completed; clicking sets openPanel = 'terminal'; render <ConsoleAttachPanel> in the panel container with session, machine from useMachinesStore().machineById.get(session.machine_id) and touch from a page-level computed using window.matchMedia('(pointer: coarse)') (the existing check at lines 43-51 is a local inside a watch callback and cannot be reused as is); @close closes the panel; Esc closes it like the other panels. No page-level test exists (the page cannot be mounted under Vitest); the component and util tests carry the behaviour, and the whole dashboard project must stay green."
+    },
+    {
+      "id": "T-010",
+      "title": "chq-open handler turns a chq://attach link into a terminal attached over ssh, refusing anything it cannot validate",
+      "role": "infra",
+      "files": [
+        "deploy/desktop/chq-open",
+        "deploy/desktop/chq-open.desktop",
+        "scripts/test-chq-open.sh"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "test -x deploy/desktop/chq-open",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -q 'x-scheme-handler/chq' deploy/desktop/chq-open.desktop",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '\\beval\\b|sh -c|bash -c' deploy/desktop/chq-open",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|PLACEHOLDER' deploy/desktop/chq-open",
+          "timeout": 10
+        },
+        {
+          "cmd": "(d=$(mktemp -d) && mkdir -p $d/chq && echo devbox=devbox > $d/chq/hosts && export XDG_CONFIG_HOME=$d CHQ_OPEN_DRY_RUN=1 && deploy/desktop/chq-open 'chq://attach?machine=devbox&kind=tmux&socket=chq&target=chq-1234abcd' | grep -qx -- '=chq-1234abcd')",
+          "timeout": 20
+        },
+        {
+          "cmd": "(d=$(mktemp -d) && mkdir -p $d/chq && echo devbox=devbox > $d/chq/hosts && export XDG_CONFIG_HOME=$d CHQ_OPEN_DRY_RUN=1 && deploy/desktop/chq-open 'chq://attach?machine=devbox&kind=tmux&socket=chq&target=chq-1234abcd' | grep -qx -- '--app-id=chq.devbox.chq.chq-1234abcd.w')",
+          "timeout": 20
+        },
+        {
+          "cmd": "(d=$(mktemp -d) && mkdir -p $d/chq && echo devbox=devbox > $d/chq/hosts && export XDG_CONFIG_HOME=$d CHQ_OPEN_DRY_RUN=1 && ! deploy/desktop/chq-open 'chq://attach?machine=devbox&kind=tmux&socket=chq&target=chq-1234abcd;id' >/dev/null 2>&1)",
+          "timeout": 20
+        },
+        {
+          "cmd": "(d=$(mktemp -d) && mkdir -p $d/chq && echo devbox=devbox > $d/chq/hosts && export XDG_CONFIG_HOME=$d CHQ_OPEN_DRY_RUN=1 && ! deploy/desktop/chq-open 'chq://attach?machine=other&kind=tmux&socket=chq&target=chq-1234abcd' >/dev/null 2>&1)",
+          "timeout": 20
+        },
+        {
+          "cmd": "bash scripts/test-chq-open.sh",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Rec 3 and Appendix B. deploy/desktop/chq-open (bash, executable): takes one URL. Accepts only chq://attach?<params> with params machine, kind, socket, target, pane, id (unknown or repeated params are refused; no percent-decoding, so any % is refused). Validation: machine ^[A-Za-z0-9._-]{1,64}$; kind tmux|bg; socket chq|default; target ^chq-[0-9a-f]{8}(-[0-9a-f]{4})?$; pane ^[0-9]{1,6}$ (exactly one of target/pane for tmux); id a lowercase UUID; nothing may start with '-'. Machine -> ssh target via ${XDG_CONFIG_HOME:-~/.config}/chq/hosts lines 'machine=sshtarget' (# comments allowed); the ssh target must match ^[A-Za-z0-9._@-]{1,128}$ and not start with '-'; a machine not in the file is refused. Command: ssh -t <host> tmux [-L chq] attach -t '=<target>' | attach -t '%<pane>' | ssh -t <host> claude attach <id>. Launch: omarchy-launch-or-focus-tui --app-id=<appid> <cmd...> when that binary is on PATH, else setsid xdg-terminal-exec --app-id=... -e <cmd...>; arguments are passed as an array, never through eval or sh -c in this script. On refusal: notify-send when available, message on stderr, exit non-zero, and launch nothing. CHQ_OPEN_DRY_RUN=1 prints the argv one per line instead of launching. deploy/desktop/chq-open.desktop: Type=Application, NoDisplay=true, MimeType=x-scheme-handler/chq;, Exec=@CHQ_OPEN@ %u placeholder for the installer. scripts/test-chq-open.sh follows scripts/test-claude-tmux.sh: temp HOME with a hosts file, PATH stubs for ssh, omarchy-launch-or-focus-tui, xdg-terminal-exec, notify-send that log argv; cases: valid tmux target, valid pane, valid bg, default socket omits -L, fallback to xdg-terminal-exec when the omarchy launcher is absent, and refusals (unknown machine, bad target, target and pane together, leading dash, shell metacharacters ; $() backticks spaces, percent-encoding, unknown param, wrong scheme, wrong action) each launching nothing; bash -n on the handler. Exit code = number of failures. APP ID: must identify exactly one session and must not be a prefix of another, because omarchy-launch-or-focus focuses the first window whose class matches \\b<id>\\b: tmux => chq.<machine>.<socket>.<target or pane-N>.w ; bg => chq.<machine>.bg.<full uuid>.w (fixed .w end token). CHQ_OPEN_DRY_RUN=1 prints the complete launcher argv one argument per line (including the --app-id=... line and the ssh arguments) and exits 0 without launching. Extra test cases: the same pane number on two machines and on two sockets gives different app ids; chq-1234abcd and chq-1234abcd-ab12 give app ids where neither matches the other under \\b<id>\\b. With CHQ_OPEN_DRY_RUN=1 never call notify-send (refusals only print to stderr), so verify runs do not pop desktop notifications.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls deploy scripts; rg -n \"x-scheme-handler|chq://\" .",
+        "candidates": [
+          {
+            "path": "scripts/test-claude-tmux.sh",
+            "verdict": "bash test convention to follow (PATH stubs, ok/FAIL lines, exit code); different subject"
+          },
+          {
+            "path": "deploy/shell/claude-tmux.sh",
+            "verdict": "shell wrapper for starting claude in tmux; not a URL handler"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-011",
+      "title": "install-desktop-handler.sh installs, registers and removes the chq:// handler on a laptop",
+      "role": "infra",
+      "files": [
+        "scripts/install-desktop-handler.sh",
+        "scripts/test-chq-open.sh",
+        "README.md"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "test -x scripts/install-desktop-handler.sh",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -q 'x-scheme-handler/chq' scripts/install-desktop-handler.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'install-desktop-handler.sh' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|PLACEHOLDER' scripts/install-desktop-handler.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/test-chq-open.sh",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Modelled on scripts/install-agent.sh (set -euo pipefail, usage(), die(), refuses root, -h/--help, --uninstall). Options: --host <machine>=<ssh-target> (repeatable; adds or replaces that machine's line in ~/.config/chq/hosts; both sides validated with the handler's patterns), --uninstall. Install: copy deploy/desktop/chq-open to ~/.local/bin/chq-open (0755); write ~/.local/share/applications/chq-open.desktop from the template with @CHQ_OPEN@ replaced by the absolute installed path; create ~/.config/chq/hosts with a comment header when missing (never overwrite existing lines other than a --host machine); run xdg-mime default chq-open.desktop x-scheme-handler/chq and update-desktop-database ~/.local/share/applications when those tools exist, warn when they do not; print what was done and a test link. Re-running is idempotent. --uninstall removes the two installed files and the mime default, keeps the hosts file. Never writes under /usr or ~/.config/hypr. Extend scripts/test-chq-open.sh: run the installer in a temp HOME with stub xdg-mime/update-desktop-database, assert the files, Exec path, hosts line, idempotent re-run, --host replace, bad --host refused, --uninstall; bash -n on the installer. README.md: a short 'Open a session in your own terminal' section (what the Terminal button shows, the install command, the hosts file, the Chrome prompt and Always allow, uninstall).",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls scripts; rg -n \"xdg-mime|update-desktop-database\" .",
+        "candidates": [
+          {
+            "path": "scripts/install-agent.sh",
+            "verdict": "installer conventions to follow (usage, die, flags, --uninstall, idempotent); installs the agent, not a desktop handler"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-012",
+      "title": "Agent decides when its tmux client should stop or resume driving the window size",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/tmux.ts",
+        "packages/agent/src/tmux-attach.ts",
+        "packages/agent/src/__tests__/tmux-attach.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export function tmuxIgnoreSizeCommand' packages/agent/src/tmux.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export function planSizeReconcile' packages/agent/src/tmux-attach.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export async function reconcileSharedSize' packages/agent/src/tmux-attach.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/agent/src/tmux-attach.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/agent && npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/tmux-attach.test.ts src/__tests__/tmux.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Rec 4. tmux.ts: exported tmuxIgnoreSizeCommand(socket, tty) building refresh-client -t <tty> -f ignore-size with the same tty validation as tmuxFitCommand. tmux-attach.ts: exported pure planSizeReconcile({readonly, fitRequested, autoShared, sharedSize, ownClientFound, foreignClients}) -> 'ignore' | 'restore' | 'none': 'ignore' when not readonly, not fitRequested, own client found, not already sharedSize, and foreignClients > 0; 'restore' when autoShared (this code set ignore-size, not the attach plan and not undone by Fit) and foreignClients === 0; else 'none'. Exported async reconcileSharedSize(deps, {socket, paneId, ownPid, agentPids, state}) modelled on fitOwnClient/FitDeps: lists clients, counts as foreign every client whose pid is not in agentPids (all live attach-pool pids, so a second claudeHQ attach is not a real terminal), runs the ignore or restore (tmuxFitCommand) command, returns the new {sharedSize, autoShared} or null when nothing changed; never throws (returns null on tmux errors). Tests: each branch of planSizeReconcile; reconcile runs the right command for ignore and restore, ignores agent pids, does nothing when readonly, after Fit, or when the own client is missing. reconcileSharedSize also returns the foreign client count it saw (e.g. {sharedSize, autoShared, foreignClients}) so the caller can tell when the last real terminal has left."
+    },
+    {
+      "id": "T-013",
+      "title": "A terminal that joins later takes over the window size from the dashboard, and Fit takes it back",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/attach-mode-reuse.test.ts"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'reconcileSharedSize\\(' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'fitRequested' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared build >/dev/null && cd packages/agent && npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/attach-mode-reuse.test.ts src/__tests__/tmux-attach.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Wire T-012 into the daemon. TmuxAttachState gains fitRequested?: boolean and autoShared?: boolean. handleFit: after a successful fit set fitRequested = true, sharedSize = false, autoShared = false. At the end of each syncBgSessions tick, for every entry in this.tmuxAttached call reconcileSharedSize with ownPid = attachPool pid for that session and agentPids = every live attach-pool pid; apply the returned state; guard each entry so one failure does not stop the tick; log at info when the size owner changes. A fresh attach (handleBgAttach) starts with fitRequested and autoShared false. Keep the per-entry state update in an exported pure helper (like resolveAttachState) and test it in attach-mode-reuse.test.ts: Fit sets fitRequested and clears sharedSize/autoShared; a reconcile result is applied; a null result leaves state unchanged. The reconcile must run on every tick even when listing Claude sessions or panes fails earlier in syncBgSessions (the existing try/catch wraps the whole sync): put it in its own step after that block, not inside it. agentPids: build it from this.tmuxAttached keys via attachPool.pid(sessionId) (AttachPool has no list method and attach-pool.ts is not in files[]). When a reconcile sees zero foreign clients, clear fitRequested, so the next terminal that joins takes the size again; cover this in the pure-helper test."
+    }
+  ]
+}

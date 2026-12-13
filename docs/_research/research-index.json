@@ -362,5 +362,29 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-12-13_move-sessions-to-devbox.md"
+  },
+  {
+    "slug": "local-terminal-attach",
+    "title": "Attaching a Local Omarchy Terminal to claudeHQ Sessions",
+    "date": "2026-12-13",
+    "tags": [
+      "dashboard",
+      "agent",
+      "hub",
+      "tmux",
+      "terminal",
+      "omarchy",
+      "url-scheme",
+      "ssh",
+      "desktop"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_local-terminal-attach.md"
   }
 ]

@@ -1,8 +1,8 @@
 {
   "lastResearch": {
-    "slug": "move-sessions-to-devbox",
+    "slug": "local-terminal-attach",
     "date": "2026-12-13",
-    "topic": "Move all laptop sessions to devbox and manage via claudeHQ"
+    "topic": "Attach a local Omarchy terminal to claudeHQ sessions, with a dashboard instructions button"
   },
   "lastExecution": {
     "skill": "sprint-plan",
