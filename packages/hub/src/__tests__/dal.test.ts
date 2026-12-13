@@ -257,6 +257,23 @@ describe('Agent-view session ingest', () => {
     expect(dal.applyAgentViewSnapshot('m1', [info({ status: 'idle' })]).changedIds).toEqual([sid]);
   });
 
+  it('clears the ended attention_state when a completed session returns to running', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('ended', sid);
+    dal.updateSessionStatus(sid, 'completed');
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    const s = dal.getSession(sid)!;
+    expect(s.status).toBe('running');
+    expect(s.attention_state).toBeUndefined();
+  });
+
+  it('keeps a waiting attention_state on a running session across a snapshot', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('waiting_reply', sid);
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    expect(dal.getSession(sid)!.attention_state).toBe('waiting_reply');
+  });
+
   it('ends sessions missing from a later snapshot', () => {
     dal.applyAgentViewSnapshot('m1', [info()]);
     const r = dal.applyAgentViewSnapshot('m1', []);

@@ -121,6 +121,7 @@ export function createDAL(db: Database.Database) {
       agent_status = excluded.agent_status,
       attachable = excluded.attachable,
       tmux_target = excluded.tmux_target,
+      attention_state = CASE WHEN sessions.status IS NOT 'running' THEN NULL ELSE sessions.attention_state END,
       last_activity_at = CASE
         WHEN sessions.status IS NOT 'running'
           OR sessions.agent_status IS NOT excluded.agent_status
