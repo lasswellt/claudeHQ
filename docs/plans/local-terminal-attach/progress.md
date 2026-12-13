@@ -29,3 +29,6 @@ Ruling: plan-review LGTM; 2 held-out checks. Advisory notes folded into T-010 (n
 ## 2026-12-13T17:45:34Z build T-011 start
 ## 2026-12-13T17:46:01Z verify T-013 ok=true
 ## 2026-12-13T17:46:49Z verify T-011 ok=true
+## 2026-12-13T17:53:51Z check CONDITIONAL check-report.md
+Ruling: review P1 (full UUID for claude attach) and three P3 fixed in 22e6cb7; one P3 left open (zsh remote shell).
+## 2026-12-13T17:53:51Z deployed 22e6cb7 to the Unraid hub and the devbox agent
