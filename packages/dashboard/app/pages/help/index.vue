@@ -1,11 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useFeaturesStore, type FeatureKey } from '../../stores/features';
 
 definePageMeta({ layout: 'default' });
 
 const openPanels = ref<number[]>([0]);
+const featuresStore = useFeaturesStore();
 
-const sections = [
+interface HelpItem {
+  q: string;
+  a: string;
+  feature?: FeatureKey;
+}
+interface HelpSection {
+  title: string;
+  icon: string;
+  feature?: FeatureKey;
+  content: HelpItem[];
+}
+
+const allSections: HelpSection[] = [
   {
     title: 'Getting Started',
     icon: 'mdi-rocket-launch',
@@ -16,11 +30,11 @@ const sections = [
       },
       {
         q: 'How do I start my first session?',
-        a: `1. Make sure the **Hub** is running (you're seeing this page, so it is)\n2. Start an **Agent** on a machine with Claude Code installed:\n   \`\`\`\n   cd packages/agent && node dist/cli.js agent start\n   \`\`\`\n3. The machine will appear on the **Overview** page\n4. Click **+ New Session**, select the machine, enter a prompt and working directory\n5. Watch the live terminal output in your browser`,
+        a: `1. Make sure the **Hub** is running (you're seeing this page, so it is)\n2. Start an **Agent** on a machine with Claude Code installed:\n   \`\`\`\n   scripts/install-agent.sh --hub-url ws://YOUR_HUB_IP:7700 --machine-id my-machine\n   \`\`\`\n3. The machine will appear on the **Overview** page\n4. Click **+ New Session**, select the machine, enter a prompt and working directory\n5. Watch the live terminal output in your browser`,
       },
       {
         q: 'How do I connect an agent on a remote machine?',
-        a: `Create \`~/.chq/config.json\` on the remote machine:\n\`\`\`json\n{\n  "machineId": "my-remote-pc",\n  "displayName": "Remote PC",\n  "hubUrl": "ws://YOUR_HUB_IP:7700"\n}\n\`\`\`\nIf both machines are on the same **Tailscale** network, use the Tailscale IP (100.x.x.x). Then start the agent:\n\`\`\`\nnode dist/cli.js agent start\n\`\`\``,
+        a: `On the remote machine, run the installer with the hub address and a machine name:\n\`\`\`\nscripts/install-agent.sh --hub-url ws://YOUR_HUB_IP:7700 --machine-id my-remote-pc\n\`\`\`\nIf both machines are on the same **Tailscale** network, use the Tailscale IP (100.x.x.x).`,
       },
     ],
   },
@@ -56,14 +70,17 @@ const sections = [
     content: [
       {
         q: 'What is a Job vs a Session?',
+        feature: 'jobs',
         a: 'A **Session** is a single Claude Code PTY process. A **Job** is a higher-level unit of work that encompasses the full lifecycle:\n1. Clone/update repository\n2. Create feature branch\n3. Install dependencies\n4. Run Claude Code session\n5. Commit changes\n6. Create PR\n\nJobs automate the entire workflow from "I want this done" to "PR is ready for review."',
       },
       {
         q: 'How do I register a repository?',
+        feature: 'github',
         a: 'Go to **Repos** and click **+ Add Repo**. Paste a GitHub URL (HTTPS or SSH) and Claude HQ will auto-detect the name and owner. You can then configure:\n- Default package manager\n- Setup commands (`pnpm install`)\n- Pre-flight checks (`pnpm test`)\n- Preferred machine',
       },
       {
         q: 'How do batch jobs work?',
+        feature: 'jobs',
         a: 'Use `POST /api/jobs/batch` to run the same prompt against multiple repositories. The Hub creates individual jobs for each repo and tracks them together. Useful for:\n- Dependency updates across all repos\n- Security patches\n- Documentation generation\n- Linting rule changes',
       },
     ],
@@ -92,6 +109,7 @@ const sections = [
   },
   {
     title: 'GitHub Integration',
+    feature: 'github',
     icon: 'mdi-github',
     content: [
       {
@@ -114,6 +132,7 @@ const sections = [
       },
       {
         q: 'How do scheduled tasks work?',
+        feature: 'scheduler',
         a: 'Go to **Scheduled Tasks** and create a task with a cron expression:\n- `0 * * * *` — every hour\n- `0 9 * * 1-5` — 9am weekdays\n- `*/30 * * * *` — every 30 minutes\n\nConcurrency policy options:\n- **Forbid** — skip if a previous run is still active\n- **Allow** — run concurrently\n- **Replace** — cancel the previous run',
       },
     ],
@@ -169,6 +188,16 @@ const sections = [
     ],
   },
 ];
+
+const sections = computed(() =>
+  allSections
+    .filter((section) => !section.feature || featuresStore.isEnabled(section.feature))
+    .map((section) => ({
+      ...section,
+      content: section.content.filter((item) => !item.feature || featuresStore.isEnabled(item.feature)),
+    }))
+    .filter((section) => section.content.length > 0),
+);
 </script>
 
 <template>

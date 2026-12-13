@@ -134,7 +134,7 @@ const statusColor: Record<string, string> = {
       </template>
     </v-alert>
     <v-alert v-else-if="machinesStore.machines.length === 0" type="info" variant="tonal">
-      No machines registered. Start an agent with <code>chq agent start</code>.
+      No machines registered. Start an agent with <code>scripts/install-agent.sh --hub-url ws://&lt;hub&gt;:7700 --machine-id &lt;name&gt;</code>.
     </v-alert>
     <v-row v-else>
       <v-col v-for="machine in machinesStore.machines" :key="machine.id" cols="12" sm="6" md="4" lg="3">
