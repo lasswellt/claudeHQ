@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
+import type { SessionRecord } from '@chq/shared/browser';
+import { useHistoryStore } from '../../stores/history';
 import { useSessionsStore } from '../../stores/sessions';
 import { useMachinesStore } from '../../stores/machines';
 import { useWebSocket } from '../../composables/useWebSocket';
@@ -9,18 +11,96 @@ import NewBgSessionDialog from '../../components/session/NewBgSessionDialog.vue'
 definePageMeta({ layout: 'default' });
 
 const router = useRouter();
+const route = useRoute();
+const historyStore = useHistoryStore();
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const search = ref('');
 // Open on what needs watching: waiting and running together.
-const tab = ref('active');
+const tab = ref(route.query.tab === 'history' ? 'history' : 'active');
 const machineFilter = ref<string>('');
 const now = ref(Math.floor(Date.now() / 1000));
 const { onMessage } = useWebSocket();
 let tick: ReturnType<typeof setInterval> | null = null;
 const unsubscribers: Array<() => void> = [];
 
+function queryString(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+
+// History filters live in the URL so a filtered view can be shared or reloaded.
+function syncUrl(): void {
+  const query: Record<string, string> = {};
+  if (tab.value === 'history') {
+    query.tab = 'history';
+    if (historyStore.q) query.q = historyStore.q;
+    if (historyStore.machine) query.machine = historyStore.machine;
+    if (historyStore.from) query.from = historyStore.from;
+    if (historyStore.to) query.to = historyStore.to;
+    if (historyStore.origin === 'all') query.origin = 'all';
+  }
+  void router.replace({ query });
+}
+
+let historyTimer: ReturnType<typeof setTimeout> | null = null;
+function historyChanged(): void {
+  if (tab.value !== 'history') return;
+  if (historyTimer) clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => {
+    historyTimer = null;
+    syncUrl();
+    void historyStore.fetchPage();
+  }, 300);
+}
+
+watch(
+  () => [
+    historyStore.q,
+    historyStore.machine,
+    historyStore.from,
+    historyStore.to,
+    historyStore.origin,
+  ],
+  historyChanged,
+);
+
+watch(tab, (t) => {
+  syncUrl();
+  if (t === 'history') void historyStore.fetchPage();
+});
+
+const showProgrammatic = computed({
+  get: () => historyStore.origin === 'all',
+  set: (v: boolean) => historyStore.setFilters({ origin: v ? 'all' : 'cli' }),
+});
+
+function historyRow(s: SessionRecord): SessionRecord {
+  const title = (s as SessionRecord & { title?: string }).title;
+  return title ? { ...s, display_name: title } : s;
+}
+
+function historyMeta(s: SessionRecord): string {
+  const parts = [machineName(s.machine_id)];
+  if (s.cwd) parts.push(s.cwd);
+  const last =
+    (s as SessionRecord & { last_message_at?: number }).last_message_at ?? s.last_activity_at;
+  if (last) parts.push(new Date(last * 1000).toLocaleString());
+  const turns = (s as SessionRecord & { turn_count?: number }).turn_count;
+  if (turns !== undefined) parts.push(`${turns} ${turns === 1 ? 'turn' : 'turns'}`);
+  return parts.join(' · ');
+}
+
 onMounted(() => {
+  if (route.query.tab === 'history') {
+    historyStore.setFilters({
+      q: queryString(route.query.q),
+      machine: queryString(route.query.machine),
+      from: queryString(route.query.from),
+      to: queryString(route.query.to),
+      origin: route.query.origin === 'all' ? 'all' : 'cli',
+    });
+    void historyStore.fetchPage();
+  }
   sessionsStore.fetchSessions();
   machinesStore.fetchMachines();
   tick = setInterval(() => {
@@ -34,6 +114,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (tick) clearInterval(tick);
+  if (historyTimer) clearTimeout(historyTimer);
   for (const off of unsubscribers.splice(0)) off();
 });
 
@@ -53,6 +134,7 @@ const tabItems = computed(() => [
   { key: 'running', label: 'Running', count: sessionsStore.groupCounts.running },
   { key: 'finished', label: 'Finished', count: sessionsStore.groupCounts.finished },
   { key: 'all', label: 'All', count: sessionsStore.groupCounts.all },
+  { key: 'history', label: 'History' },
 ]);
 
 function machineName(id: string): string {
@@ -102,7 +184,6 @@ const uniqueMachines = computed(() => [
 function goToSession(id: string): void {
   void router.push(`/sessions/${id}`);
 }
-
 </script>
 
 <template>
@@ -115,7 +196,73 @@ function goToSession(id: string): void {
 
     <ConsoleUnderlineTabs v-model="tab" :items="tabItems" label="Session filter" />
 
-    <div class="sessions__filters">
+    <div v-if="tab === 'history'" class="sessions__filters">
+      <label class="sessions__field">
+        <span>Search</span>
+        <input v-model="historyStore.q" type="search" placeholder="Title, prompt, folder" />
+      </label>
+      <label class="sessions__field">
+        <span>Machine</span>
+        <select v-model="historyStore.machine">
+          <option value="">All machines</option>
+          <option v-for="m in machinesStore.machines" :key="m.id" :value="m.id">
+            {{ m.display_name ?? m.id }}
+          </option>
+        </select>
+      </label>
+      <label class="sessions__field">
+        <span>From</span>
+        <input v-model="historyStore.from" type="date" />
+      </label>
+      <label class="sessions__field">
+        <span>To</span>
+        <input v-model="historyStore.to" type="date" />
+      </label>
+      <label class="sessions__check">
+        <input v-model="showProgrammatic" type="checkbox" />
+        <span>Show programmatic runs</span>
+      </label>
+    </div>
+
+    <ConsoleRowList
+      v-if="tab === 'history'"
+      :loading="historyStore.loading && historyStore.items.length === 0"
+      :error="
+        historyStore.error && historyStore.items.length === 0
+          ? `Failed to load history: ${historyStore.error}`
+          : null
+      "
+      :empty="historyStore.items.length === 0"
+      empty-text="No past sessions match these filters."
+      @retry="historyStore.fetchPage()"
+    >
+      <ConsoleSessionRow
+        v-for="s in historyStore.items"
+        :key="s.id"
+        :session="historyRow(s)"
+        :machine-name="historyMeta(s)"
+        :now="now"
+        @open="goToSession"
+      />
+    </ConsoleRowList>
+    <p
+      v-if="tab === 'history' && historyStore.error && historyStore.items.length > 0"
+      class="sessions__note"
+      role="alert"
+    >
+      {{ historyStore.error }}
+    </p>
+    <button
+      v-if="tab === 'history' && historyStore.hasMore"
+      type="button"
+      class="sessions__btn"
+      :disabled="historyStore.loadingMore"
+      @click="historyStore.fetchMore()"
+    >
+      {{ historyStore.loadingMore ? 'Loading' : 'Load more' }}
+    </button>
+
+    <div v-if="tab !== 'history'" class="sessions__filters">
       <label class="sessions__field">
         <span>Search</span>
         <input v-model="search" type="search" placeholder="Prompts, IDs, machines" />
@@ -129,7 +276,12 @@ function goToSession(id: string): void {
       </label>
     </div>
 
-    <div v-if="sessionsStore.allTags.length > 0" class="sessions__tags" role="group" aria-label="Tags">
+    <div
+      v-if="tab !== 'history' && sessionsStore.allTags.length > 0"
+      class="sessions__tags"
+      role="group"
+      aria-label="Tags"
+    >
       <button
         type="button"
         class="sessions__tag"
@@ -151,6 +303,7 @@ function goToSession(id: string): void {
     </div>
 
     <ConsoleRowList
+      v-if="tab !== 'history'"
       :loading="sessionsStore.loading && sessionsStore.sessions.length === 0"
       :error="sessionsStore.error ? `Failed to load sessions: ${sessionsStore.error}` : null"
       :empty="filteredSessions.length === 0"
@@ -235,6 +388,21 @@ function goToSession(id: string): void {
   color: inherit;
   font: inherit;
   font-size: 16px;
+}
+.sessions__check {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.sessions__check input {
+  width: 24px;
+  height: 24px;
+}
+.sessions__note {
+  margin: 0;
+  color: rgb(var(--v-theme-error));
 }
 .sessions__tags {
   display: flex;
