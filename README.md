@@ -4,7 +4,7 @@ A self-hosted workforce management platform for Claude Code. Manage, monitor, an
 
 ```
                     Claude HQ Dashboard
-                   (Nuxt 3 + Vuetify 3)
+                   (Nuxt 4 + Vuetify 4)
 
   +----------+ +----------+ +----------+
   | Session 1| | Session 2| | Session 3|  + Queue
@@ -33,17 +33,17 @@ A self-hosted workforce management platform for Claude Code. Manage, monitor, an
 - **Claude Code Agent View** -- Start, list, attach to and stop Claude Code background sessions (`claude --bg`) on any agent machine
 - **Token Login** -- The Hub refuses to start without dashboard/agent/hook tokens; the dashboard signs in with a token and an HttpOnly session cookie
 - **Multi-Machine Management** -- Agents on any machine connect to a central Hub over Tailscale
-- **Session Queue** -- Queue tasks with priority ordering, auto-advance when slots free up
+- **Session Queue** -- Queue tasks with priority ordering, auto-advance when slots free up (not yet working for background sessions; off by default)
 - **Approval System** -- Policy engine auto-approves safe actions, queues risky ones for human review
-- **Session Replay** -- Replay completed sessions with timeline scrubber and speed controls
+- **Session Replay** -- Replay completed sessions with timeline scrubber and speed controls (not yet working for background sessions)
 - **Repository Registry** -- Register repos, auto-detect dependencies, launch jobs against any codebase
 - **Job Orchestration** -- Full lifecycle: clone repo, create branch, install deps, run agent, commit, create PR
 - **GitHub Integration** -- Auto-create PRs, report status via Checks API, receive webhooks
-- **Cost Tracking** -- Per-session token/cost tracking with daily/monthly budgets
+- **Cost Tracking** -- Per-session token/cost tracking with daily/monthly budgets (not yet working for background sessions; off by default)
 - **Scheduled Tasks** -- Cron-based recurring prompts
 - **Notifications** -- Webhooks to Discord, Slack, ntfy.sh, or any endpoint
 - **Docker Deployment** -- Single `docker compose up` runs everything
-- **Dark/Light Theme** -- Vuetify 3 with custom color scheme
+- **Dark Theme** -- Single dark console theme (Vuetify 4)
 
 ## Prerequisites
 
@@ -586,7 +586,7 @@ packages/
                  Docker/SSH spawn, queue, scrubber, devcontainer detection
   hub/           Fastify server: SQLite (9 migrations), REST API (10 route files),
                  WS relay, approval engine, notifications, GitHub client, cron, costs
-  dashboard/     Nuxt 3 SPA: Vuetify 3, xterm.js, 17 pages, Pinia stores
+  dashboard/     Nuxt 4 SPA: Vuetify 4, xterm.js, 17 pages, Pinia stores
 ```
 
 ### Package Boundaries

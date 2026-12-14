@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
 
-export type FeatureKey = 'containers' | 'github' | 'jobs' | 'scheduler';
+export type FeatureKey = 'containers' | 'github' | 'jobs' | 'scheduler' | 'costs' | 'queue';
 export type FeatureFlags = Record<FeatureKey, boolean>;
 
 const ROUTE_FEATURES: ReadonlyArray<readonly [string, FeatureKey]> = [
@@ -12,6 +12,8 @@ const ROUTE_FEATURES: ReadonlyArray<readonly [string, FeatureKey]> = [
   ['/workspaces', 'github'],
   ['/jobs', 'jobs'],
   ['/scheduled-tasks', 'scheduler'],
+  ['/costs', 'costs'],
+  ['/queues', 'queue'],
 ];
 
 /** Returns the feature a route path depends on, or null when ungated. */
@@ -23,12 +25,15 @@ export function requiredFeatureFor(path: string): FeatureKey | null {
 }
 
 export const useFeaturesStore = defineStore('features', () => {
-  // Default all enabled so nothing disappears if the call fails.
+  // Default enabled so nothing disappears if the call fails; costs and queue default off
+  // because the hub ships them off until something feeds them.
   const features = ref<FeatureFlags>({
     containers: true,
     github: true,
     jobs: true,
     scheduler: true,
+    costs: false,
+    queue: false,
   });
   const loaded = ref(false);
   const loading = ref(false);

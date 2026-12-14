@@ -47,16 +47,8 @@ const allSections: HelpSection[] = [
         a: 'Open the session detail page and use the **input bar** at the bottom. Type text and press Enter. Quick action buttons send common responses:\n- **Yes** sends `y\\n`\n- **No** sends `n\\n`\n- **Ctrl+C** sends the interrupt signal to stop the current operation',
       },
       {
-        q: 'How do I resume a completed session?',
-        a: 'On the session detail page for a completed session, click **Resume**. Enter a follow-up prompt and a new session will start, continuing the conversation using Claude Code\'s `--resume` flag. The sessions are linked via parent/child chain.',
-      },
-      {
         q: 'What do the session statuses mean?',
         a: '- **Queued** — waiting for a PTY slot on the machine\n- **Running** — Claude Code is actively working\n- **Completed** — exited successfully (exit code 0)\n- **Failed** — exited with an error (non-zero exit code)\n- **Cancelled** — terminated by user or system',
-      },
-      {
-        q: 'How does replay work?',
-        a: 'Every session\'s terminal output is recorded as JSONL. Click **Replay** on a completed session to play it back with:\n- **Play/Pause** (spacebar)\n- **Speed controls** (1x, 2x, 4x, 8x)\n- **Timeline scrubber** — click anywhere to jump\n\nRecordings are stored on the Hub and retained per the configured retention policy.',
       },
       {
         q: 'What is the Session Grid?',
@@ -129,6 +121,7 @@ const allSections: HelpSection[] = [
     content: [
       {
         q: 'How does the task queue work?',
+        feature: 'queue',
         a: 'Each machine has its own queue. When all PTY slots are full, new tasks are added to the queue. When a session completes, the next queued task auto-starts.\n\nOn the **Queue** page you can:\n- Add tasks with prompt + working directory\n- Reorder tasks (up/down buttons)\n- Remove tasks\n- View queue depth per machine',
       },
       {
@@ -140,6 +133,7 @@ const allSections: HelpSection[] = [
   },
   {
     title: 'Costs & Budget',
+    feature: 'costs',
     icon: 'mdi-currency-usd',
     content: [
       {
