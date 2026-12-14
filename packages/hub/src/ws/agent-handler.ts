@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
 import {
   agentToHubSchema,
+  type agentHistoryIndexSchema,
   type agentProjectsSchema,
   type agentRegisterSchema,
   type HubToAgentMessage,
@@ -13,6 +14,7 @@ import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
 import type { AttentionEngine } from '../attention/engine.js';
 import type { ContainerOrchestrator } from '../container-orchestrator.js';
+import { ingestHistory } from '../history-dal.js';
 import { applySnapshot, setProjectRoots } from '../projects-dal.js';
 
 const PING_INTERVAL_MS = 30000;
@@ -102,6 +104,9 @@ export class AgentHandler {
             break;
           case 'agent:projects':
             this.handleProjects(machineId, msg);
+            break;
+          case 'agent:history:index':
+            this.handleHistoryIndex(machineId, msg);
             break;
           case 'agent:session:facts':
             this.handleSessionFacts(machineId, msg);
@@ -228,6 +233,17 @@ export class AgentHandler {
     }
     applySnapshot(this.db, msg.machineId, msg.projects);
     this.broadcastToDashboard({ type: 'projects:updated', machineId: msg.machineId });
+  }
+
+  private handleHistoryIndex(
+    socketMachineId: string | null,
+    msg: z.infer<typeof agentHistoryIndexSchema>,
+  ): void {
+    if (!socketMachineId || msg.machineId !== socketMachineId) {
+      this.app.log.warn({ machineId: msg.machineId }, 'agent:history:index from unregistered socket');
+      return;
+    }
+    ingestHistory(this.db, msg.machineId, msg.sessions);
   }
 
   private handleRegister(socket: WebSocket, msg: z.infer<typeof agentRegisterSchema>): void {
