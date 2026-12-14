@@ -135,7 +135,7 @@ describe('buildRegisterMessage projects capability', () => {
   const base = { machineId: 'm1', version: '0.1.0', maxSessions: 3, os: 'linux-x64' };
   it('advertises capabilities and roots', () => {
     const m = buildRegisterMessage({ ...base, projectRoots: ['/w'] });
-    expect(m.capabilities).toEqual(['projects']);
+    expect(m.capabilities).toEqual(expect.arrayContaining(['projects', 'history']));
     expect(m.projectRoots).toEqual(['/w']);
   });
   it('omits projectRoots when none', () => {
