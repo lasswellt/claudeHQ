@@ -6,6 +6,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { HubConfig } from '@chq/shared';
 import { initDatabase } from './db.js';
+import { resolveBackupDir, startBackupSchedule } from './backup.js';
 import { createDAL } from './dal.js';
 import { createAuditLogger } from './audit-log.js';
 import { AgentHandler } from './ws/agent-handler.js';
@@ -356,6 +357,8 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     audit: auditLogger,
     broadcast: broadcastToDashboard,
   });
+  const backupDir = resolveBackupDir(db);
+  const stopBackupSchedule = backupDir ? startBackupSchedule(db, backupDir, app.log) : null;
   const stopAttentionSweeper = startAttentionSweeper({
     db,
     engine: attentionEngine,
@@ -363,6 +366,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   });
   app.addHook('onClose', async () => {
     stopAttentionSweeper();
+    stopBackupSchedule?.();
   });
   await queueRoutes(app, dal, auditLogger);
   await approvalRoutes(app, db, auditLogger, broadcastToDashboard);

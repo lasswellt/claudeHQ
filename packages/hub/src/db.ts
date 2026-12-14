@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveBackupDir, snapshotBeforeMigrations } from './backup.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -42,6 +43,9 @@ function runMigrations(db: Database.Database): void {
     // No migrations directory yet — skip
     return;
   }
+
+  const backupDir = resolveBackupDir(db);
+  if (backupDir) snapshotBeforeMigrations(db, backupDir, migrationsDir);
 
   const applied = new Set(
     db
