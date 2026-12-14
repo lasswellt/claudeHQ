@@ -11,7 +11,6 @@ const props = defineProps<{ machine: MachineRecord }>();
 const emit = defineEmits<{
   (e: 'select', id: string): void;
   (e: 'open-session', id: string): void;
-  (e: 'replay-session', id: string): void;
 }>();
 
 const MAX_ROWS = 3;
@@ -114,7 +113,6 @@ const installCommand = computed<string>(
         :machine-name="name"
         :now="now"
         @open="(id: string) => emit('open-session', id)"
-        @replay="(id: string) => emit('replay-session', id)"
       />
       <p v-if="machineSessions.length > MAX_ROWS" class="mc__note">
         {{ machineSessions.length }} sessions on this machine

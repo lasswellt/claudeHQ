@@ -33,9 +33,6 @@ function goToMachine(id: string): void {
 function openSession(id: string): void {
   void router.push(`/sessions/${id}`);
 }
-function replaySession(id: string): void {
-  void router.push(`/sessions/${id}/replay`);
-}
 </script>
 
 <template>
@@ -63,7 +60,6 @@ function replaySession(id: string): void {
         :machine="machine"
         @select="goToMachine"
         @open-session="openSession"
-        @replay-session="replaySession"
       />
     </div>
   </div>

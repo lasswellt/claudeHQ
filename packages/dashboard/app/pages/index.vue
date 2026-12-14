@@ -66,10 +66,6 @@ function goToSession(id: string): void {
   router.push(`/sessions/${id}`);
 }
 
-function goToReplay(id: string): void {
-  router.push(`/sessions/${id}/replay`);
-}
-
 function onSessionStarted(payload: { sessionId?: string }): void {
   if (payload.sessionId) router.push(`/sessions/${payload.sessionId}`);
 }
@@ -142,7 +138,6 @@ const statusColor: Record<string, string> = {
           :machine="machine"
           @select="goToMachine"
           @open-session="goToSession"
-          @replay-session="goToReplay"
         />
       </v-col>
     </v-row>
