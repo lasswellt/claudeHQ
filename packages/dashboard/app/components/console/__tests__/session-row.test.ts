@@ -51,14 +51,13 @@ describe('SessionRow', () => {
     expect(done.find('[data-tone="mid"]').exists()).toBe(true);
   });
 
-  it('emits open and replay with the session id instead of navigating', async () => {
+  it('emits open with the session id instead of navigating, and offers no replay link', async () => {
     const wrapper = mount(SessionRow, { props: { session: make({}), now: 1010 } });
 
     await wrapper.find('.session-row__main').trigger('click');
-    await wrapper.find('.session-row__replay').trigger('click');
 
     expect(wrapper.emitted('open')).toEqual([['abcdef1234567890']]);
-    expect(wrapper.emitted('replay')).toEqual([['abcdef1234567890']]);
+    expect(wrapper.find('.session-row__replay').exists()).toBe(false);
   });
 
   it('shows the branch instead of the directory', () => {
