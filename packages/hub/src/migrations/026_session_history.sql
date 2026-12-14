@@ -1,5 +1,5 @@
 -- Session history index: summaries of past Claude Code transcripts reported by agents.
--- project_id is owned by the project thread (Wave 3) and is deliberately not added here.
+-- The project link column is owned by the project thread (Wave 3) and is deliberately not added here.
 ALTER TABLE sessions ADD COLUMN title TEXT;
 ALTER TABLE sessions ADD COLUMN first_prompt TEXT;
 ALTER TABLE sessions ADD COLUMN last_prompt TEXT;
