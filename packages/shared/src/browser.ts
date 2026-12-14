@@ -145,3 +145,5 @@ export {
   projectRecordSchema,
   projectLocationRecordSchema,
 } from './projects.js';
+
+export { scrubText, capText } from './scrub.js';

@@ -1,30 +1,21 @@
+import { scrubText } from '@chq/shared';
+
 export interface ScrubConfig {
   patterns: string[];
   replacement: string;
 }
 
-const DEFAULT_PATTERNS = [
-  'sk-ant-[a-zA-Z0-9\\-_]+',
-  'ANTHROPIC_API_KEY=[^ \\n]+',
-  'Bearer [a-zA-Z0-9\\-_.]+',
-  'ghp_[a-zA-Z0-9]+',
-  'ghs_[a-zA-Z0-9]+',
-  'github_pat_[a-zA-Z0-9_]+',
-  'xoxb-[a-zA-Z0-9\\-]+',
-  'xoxp-[a-zA-Z0-9\\-]+',
-];
-
 export class Scrubber {
-  private readonly regexes: RegExp[];
+  private readonly regexes: RegExp[] | null;
   private readonly replacement: string;
 
   constructor(config?: Partial<ScrubConfig>) {
-    const patterns = config?.patterns ?? DEFAULT_PATTERNS;
     this.replacement = config?.replacement ?? '[REDACTED]';
-    this.regexes = patterns.map((p) => new RegExp(p, 'g'));
+    this.regexes = config?.patterns ? config.patterns.map((p) => new RegExp(p, 'g')) : null;
   }
 
   scrub(text: string): string {
+    if (!this.regexes) return scrubText(text, this.replacement);
     let result = text;
     for (const regex of this.regexes) {
       regex.lastIndex = 0;
