@@ -184,6 +184,11 @@ const uniqueMachines = computed(() => [
 function goToSession(id: string): void {
   void router.push(`/sessions/${id}`);
 }
+
+// The session page owns the resume confirm strip; ?resume=1 opens it.
+function resumeFromRow(id: string): void {
+  void router.push({ path: `/sessions/${id}`, query: { resume: '1' } });
+}
 </script>
 
 <template>
@@ -243,6 +248,7 @@ function goToSession(id: string): void {
         :machine-name="historyMeta(s)"
         :now="now"
         @open="goToSession"
+        @resume="resumeFromRow"
       />
     </ConsoleRowList>
     <p
@@ -317,6 +323,7 @@ function goToSession(id: string): void {
         :machine-name="machineName(s.machine_id)"
         :now="now"
         @open="goToSession"
+        @resume="resumeFromRow"
       />
     </ConsoleRowList>
 

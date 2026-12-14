@@ -230,7 +230,67 @@ export const useSessionsStore = defineStore('sessions', () => {
     throw new Error(msg);
   }
 
+  interface ResumeCheck {
+    canResume: boolean;
+    reason?: string;
+    live: boolean;
+    machineOnline: boolean;
+    agentCapable: boolean;
+    permissionNote?: string;
+  }
+
+  const RESUME_CODE_MESSAGES: Record<string, string> = {
+    live: 'This session is still running on the machine.',
+    cwd_missing: 'The session folder no longer exists on the machine.',
+    outside_root: 'The session folder is outside the folders this machine allows.',
+    no_transcript: 'The machine no longer has the transcript for this session.',
+    busy: 'The machine is busy with another resume. Try again in a moment.',
+    failed: 'The machine could not resume the session.',
+  };
+
+  async function readError(res: Response): Promise<{ message: string; code?: string }> {
+    let message = `HTTP ${res.status}`;
+    let code: string | undefined;
+    try {
+      const data = (await res.json()) as { error?: string; code?: string };
+      if (data.error) message = data.error;
+      code = data.code;
+    } catch {
+      /* non-JSON error body */
+    }
+    return { message, code };
+  }
+
+  async function resumeCheck(id: string): Promise<ResumeCheck> {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume-check`);
+    if (!res.ok) throw new Error((await readError(res)).message);
+    return (await res.json()) as ResumeCheck;
+  }
+
+  /** Resume or fork a past session. Returns the session id to open. */
+  async function resumeSession(
+    id: string,
+    opts: { fork?: boolean; prompt: string },
+  ): Promise<{ sessionId: string; forked: boolean; opened: boolean }> {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fork: opts.fork === true, prompt: opts.prompt }),
+    });
+    if (!res.ok) {
+      if (res.status === 504) {
+        throw new Error('The machine did not confirm the resume in time. Check the session list before retrying.');
+      }
+      const { message, code } = await readError(res);
+      throw new Error(code ? (RESUME_CODE_MESSAGES[code] ?? message) : message);
+    }
+    const data = (await res.json()) as { action?: string; sessionId: string; forked?: boolean };
+    return { sessionId: data.sessionId, forked: data.forked === true, opened: data.action === 'open' };
+  }
+
   return {
+    resumeCheck,
+    resumeSession,
     rehostSession,
     fetchTranscript,
     continueSession,

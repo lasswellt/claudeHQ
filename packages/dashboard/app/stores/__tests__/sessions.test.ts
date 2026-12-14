@@ -205,3 +205,42 @@ describe('attach and fit', () => {
     await expect(useSessionsStore().fitSession('s1')).rejects.toThrow('read-only attach');
   });
 });
+
+describe('resume', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubFetch(status: number, body: unknown): ReturnType<typeof vi.fn> {
+    const f = vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
+    vi.stubGlobal('fetch', f);
+    return f;
+  }
+
+  it('resumeCheck reads the resume-check route', async () => {
+    const f = stubFetch(200, { canResume: false, reason: 'Machine is offline', live: false });
+    const check = await useSessionsStore().resumeCheck('s 1');
+    expect(f.mock.calls[0]?.[0]).toBe('/api/sessions/s%201/resume-check');
+    expect(check.reason).toBe('Machine is offline');
+  });
+
+  it('resumeSession posts fork and prompt and returns the session to open', async () => {
+    const f = stubFetch(200, { sessionId: 'new', forked: true });
+    const res = await useSessionsStore().resumeSession('s1', { fork: true, prompt: 'go' });
+    const init = f.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(init.body as string)).toEqual({ fork: true, prompt: 'go' });
+    expect(res).toEqual({ sessionId: 'new', forked: true, opened: false });
+  });
+
+  it('resumeSession reports open for a live session', async () => {
+    stubFetch(200, { action: 'open', sessionId: 's1' });
+    const res = await useSessionsStore().resumeSession('s1', { prompt: 'go' });
+    expect(res.opened).toBe(true);
+  });
+
+  it('resumeSession maps agent codes and timeouts to readable errors', async () => {
+    stubFetch(409, { error: 'x', code: 'no_transcript' });
+    await expect(useSessionsStore().resumeSession('s1', { prompt: 'go' })).rejects.toThrow(/transcript/);
+    stubFetch(504, { error: 'slow' });
+    await expect(useSessionsStore().resumeSession('s1', { prompt: 'go' })).rejects.toThrow(/in time/);
+  });
+});

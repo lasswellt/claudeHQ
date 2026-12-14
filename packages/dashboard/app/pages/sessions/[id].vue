@@ -39,10 +39,12 @@ const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const sessionId = computed(() => route.params.id as string);
 const session = computed(() => sessionsStore.sessionById.get(sessionId.value));
-type Panel = 'stop' | 'resume' | 'terminal' | null;
+type Panel = 'stop' | 'resume' | 'fork' | 'terminal' | null;
 // Only one confirm strip or panel is open at a time.
 const openPanel = ref<Panel>(null);
-const resumePrompt = ref('');
+const RESUME_DEFAULT_PROMPT = 'Continue where you left off.';
+const resumePrompt = ref(RESUME_DEFAULT_PROMPT);
+const resumeBlock = ref<string | null>(null);
 const resuming = ref(false);
 const actionError = ref<string | null>(null);
 // Conversation / terminal tab selector (conversation only for Claude agent_view sessions).
@@ -50,7 +52,10 @@ const activeTab = ref<'conversation' | 'terminal'>('terminal');
 let tabChosen = false;
 
 const isCompleted = computed(
-  () => session.value?.status === 'completed' || session.value?.status === 'failed',
+  () =>
+    session.value?.status === 'completed' ||
+    session.value?.status === 'failed' ||
+    session.value?.status === 'cancelled',
 );
 
 const machine = computed(() =>
@@ -329,27 +334,43 @@ const statusColor: Record<string, string> = {
   queued: 'info',
 };
 
+async function openResumePanel(kind: 'resume' | 'fork'): Promise<void> {
+  actionError.value = null;
+  resumePrompt.value = RESUME_DEFAULT_PROMPT;
+  resumeBlock.value = null;
+  openPanel.value = kind;
+  try {
+    const check = await sessionsStore.resumeCheck(sessionId.value);
+    resumeBlock.value = check.canResume ? null : (check.reason ?? 'This session cannot be resumed.');
+  } catch (e) {
+    resumeBlock.value = e instanceof Error ? e.message : 'Could not check whether this session can be resumed';
+  }
+}
+
 async function resumeSession(): Promise<void> {
-  if (!resumePrompt.value) return;
+  const prompt = resumePrompt.value.trim();
+  if (!prompt || resumeBlock.value) return;
   resuming.value = true;
   actionError.value = null;
   try {
-    const res = await fetch(`/api/sessions/${sessionId.value}/resume`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: resumePrompt.value }),
+    const res = await sessionsStore.resumeSession(sessionId.value, {
+      fork: openPanel.value === 'fork',
+      prompt,
     });
-    if (!res.ok) throw new Error(`Resume failed: HTTP ${res.status}`);
-    const data = (await res.json()) as { id: string };
-    router.push(`/sessions/${data.id}`);
+    openPanel.value = null;
+    resumePrompt.value = RESUME_DEFAULT_PROMPT;
+    if (res.sessionId !== sessionId.value) void router.push(`/sessions/${res.sessionId}`);
+    else void sessionsStore.fetchSessions();
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : 'Failed to resume session';
   } finally {
     resuming.value = false;
-    openPanel.value = null;
-    resumePrompt.value = '';
   }
 }
+
+onMounted(() => {
+  if (route.query.resume === '1') void openResumePanel('resume');
+});
 </script>
 
 <template>
@@ -367,9 +388,17 @@ async function resumeSession(): Promise<void> {
           color="primary"
           variant="tonal"
           prepend-icon="mdi-message-reply"
-          @click="openPanel = 'resume'"
+          @click="openResumePanel('resume')"
         >
           Resume
+        </v-btn>
+        <v-btn
+          v-if="session"
+          variant="tonal"
+          prepend-icon="mdi-source-fork"
+          @click="openResumePanel('fork')"
+        >
+          Fork
         </v-btn>
         <v-btn
           v-if="canAttachFromTerminal"
@@ -428,30 +457,37 @@ async function resumeSession(): Promise<void> {
         @cancel="closePanel"
         @confirm="performStop"
       />
-      <section v-else-if="openPanel === 'resume'" class="resume-panel" aria-label="Resume session">
-        <p class="text-body-2 text-medium-emphasis mb-3">
-          Continue this conversation with a follow-up prompt. A new session will be created linked
-          to this one.
-        </p>
+      <section
+        v-else-if="openPanel === 'resume' || openPanel === 'fork'"
+        class="resume-panel"
+        :aria-label="openPanel === 'fork' ? 'Fork session' : 'Resume session'"
+      >
+        <v-alert v-if="resumeBlock" type="warning" variant="tonal" class="mb-3">
+          {{ resumeBlock }}
+        </v-alert>
         <v-textarea
           v-model="resumePrompt"
-          label="Follow-up prompt"
-          placeholder="Now add tests for the fix..."
-          rows="3"
+          label="Prompt"
+          rows="2"
           autofocus
+          :disabled="resuming"
         />
-        <div class="d-flex ga-2">
-          <v-btn variant="text" :disabled="resuming" @click="closePanel">Cancel</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="resuming"
-            :disabled="!resumePrompt"
-            @click="resumeSession"
-          >
-            Resume
-          </v-btn>
-        </div>
+        <v-btn v-if="resumeBlock" variant="text" @click="closePanel">Close</v-btn>
+        <ConsoleConfirmStrip
+          v-else
+          :message="
+            (openPanel === 'fork'
+              ? 'Fork this session into a new one with the same history. '
+              : 'Continue this session on its machine. ') +
+            'Every permission will be asked: the resumed session starts in manual permission mode, whatever mode it used before. ' +
+            'Not restored: MCP server flags and extra directories added with --add-dir.'
+          "
+          cancel-label="Cancel"
+          :confirm-label="openPanel === 'fork' ? 'Fork session' : 'Resume session'"
+          :busy="resuming"
+          @cancel="closePanel"
+          @confirm="resumeSession"
+        />
       </section>
       <ConsoleAttachPanel
         v-else-if="openPanel === 'terminal' && session"

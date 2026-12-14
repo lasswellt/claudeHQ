@@ -15,7 +15,11 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
   open: [id: string];
+  resume: [id: string];
 }>();
+
+const ENDED = new Set(['completed', 'failed', 'cancelled']);
+const canResume = computed<boolean>(() => ENDED.has(props.session.status));
 
 const WAITING_LABELS: Record<string, string> = {
   awaiting_reply: 'Question',
@@ -89,6 +93,15 @@ const elapsed = computed<string>(() => {
         <span v-if="elapsed" class="session-row__elapsed">{{ elapsed }}</span>
       </span>
     </a>
+    <button
+      v-if="canResume"
+      type="button"
+      class="session-row__resume"
+      :aria-label="`Resume ${title}`"
+      @click="emit('resume', session.id)"
+    >
+      Resume
+    </button>
   </li>
 </template>
 
@@ -135,6 +148,19 @@ const elapsed = computed<string>(() => {
   font-size: 12px;
   opacity: 0.7;
 }
+.session-row__resume {
+  align-self: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: 8px;
+  padding: 0 12px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.session-row__resume:focus-visible,
 .session-row__main:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: -2px;
