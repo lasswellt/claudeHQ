@@ -8,7 +8,7 @@ import type { StripConnection } from '../components/console/StatusStrip.vue';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
 import { useShortcuts } from '../composables/useShortcuts';
 import { useWebSocket } from '../composables/useWebSocket';
-import { useBrowserNotifications } from '../composables/useBrowserNotifications';
+import { useBrowserNotifications, waitingTitle } from '../composables/useBrowserNotifications';
 import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
 import { useAttentionStore } from '../stores/attention';
 import { useSessionsStore } from '../stores/sessions';
@@ -64,7 +64,8 @@ const { enabled: keysEnabled, setEnabled: setKeysEnabled } = useShortcuts(
 const modKeyLabel = ref('Ctrl K');
 onMounted(() => {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  if (/mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform ?? nav.platform ?? '')) modKeyLabel.value = '⌘K';
+  if (/mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform ?? nav.platform ?? ''))
+    modKeyLabel.value = '⌘K';
 });
 
 const attention = useAttentionStore();
@@ -91,6 +92,13 @@ const offApprovalRequested = ws.onMessage('approval:requested', (msg) =>
 );
 const offApprovalResolved = ws.onMessage('approval:resolved', (msg) =>
   approvalsStore.handleResolved(msg.approvalId, msg.status, msg.resolvedBy),
+);
+watch(
+  () => attention.counts.all,
+  (n) => {
+    document.title = waitingTitle(n, 'claudeHQ');
+  },
+  { immediate: true },
 );
 // Refetch on every (re)connect so missed events are recovered.
 watch(
@@ -137,9 +145,13 @@ function onCommandNavigate(to: string): void {
   void router.push(to);
 }
 
-const visibleBottomNav = computed(() => navItems.value.filter((item) => bottomNavPaths.includes(item.to)));
+const visibleBottomNav = computed(() =>
+  navItems.value.filter((item) => bottomNavPaths.includes(item.to)),
+);
 
-const moreItems = computed(() => navItems.value.filter((item) => !bottomNavPaths.includes(item.to)));
+const moreItems = computed(() =>
+  navItems.value.filter((item) => !bottomNavPaths.includes(item.to)),
+);
 
 const moreOpen = ref(false);
 const moreTrigger = ref<HTMLButtonElement | null>(null);
@@ -180,7 +192,11 @@ const routeDisabled = computed(() => {
       <nav class="rail__nav">
         <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" class="rail__item">
           {{ item.title }}
-          <span v-if="item.to === '/inbox' && attention.counts.all > 0" class="rail__count" aria-label="Open inbox items">
+          <span
+            v-if="item.to === '/inbox' && attention.counts.all > 0"
+            class="rail__count"
+            aria-label="Open inbox items"
+          >
             {{ attention.counts.all }}
           </span>
         </NuxtLink>
@@ -212,7 +228,10 @@ const routeDisabled = computed(() => {
         >
           <!-- CAP-032: enable browser notifications for approvals -->
           <button
-            v-if="browserNotifications.supported.value && browserNotifications.permission.value === 'default'"
+            v-if="
+              browserNotifications.supported.value &&
+              browserNotifications.permission.value === 'default'
+            "
             type="button"
             class="strip-btn"
             title="Enable browser notifications for approvals"
@@ -230,21 +249,37 @@ const routeDisabled = computed(() => {
           >
             Keys: {{ keysEnabled ? 'on' : 'off' }}
           </button>
-          <button type="button" class="strip-btn" data-test="command-open" @click="commandOpen = true">
+          <button
+            type="button"
+            class="strip-btn"
+            data-test="command-open"
+            @click="commandOpen = true"
+          >
             {{ modKeyLabel }}
           </button>
           <NotificationFeed />
         </ConsoleStatusStrip>
 
-        <div :class="mdAndUp ? 'content content--wide' : 'content content--narrow content-clear-of-nav'">
-          <p v-if="routeDisabled" class="notice" role="status">This feature is disabled on this hub</p>
+        <div
+          :class="
+            mdAndUp ? 'content content--wide' : 'content content--narrow content-clear-of-nav'
+          "
+        >
+          <p v-if="routeDisabled" class="notice" role="status">
+            This feature is disabled on this hub
+          </p>
           <slot v-else />
         </div>
       </div>
     </v-main>
 
     <nav v-if="!mdAndUp" class="bottom-nav" aria-label="Primary">
-      <NuxtLink v-for="item in visibleBottomNav" :key="item.to" :to="item.to" class="bottom-nav__item">
+      <NuxtLink
+        v-for="item in visibleBottomNav"
+        :key="item.to"
+        :to="item.to"
+        class="bottom-nav__item"
+      >
         {{ item.title }}
         <span v-if="item.to === '/inbox' && attention.counts.all > 0" class="bottom-nav__count">
           {{ attention.counts.all }}
@@ -270,7 +305,11 @@ const routeDisabled = computed(() => {
       </div>
     </template>
 
-    <ConsoleCommandBar v-model:open="commandOpen" :items="commandItems" @navigate="onCommandNavigate" />
+    <ConsoleCommandBar
+      v-model:open="commandOpen"
+      :items="commandItems"
+      @navigate="onCommandNavigate"
+    />
   </v-app>
 </template>
 

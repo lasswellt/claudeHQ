@@ -1,6 +1,7 @@
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { useWebSocket } from './useWebSocket';
 import { useApprovalsStore } from '../stores/approvals';
+import { useAttentionStore } from '../stores/attention';
 
 // CAP-032 / story 013-010: browser Notification channel.
 //
@@ -16,6 +17,54 @@ export interface UseBrowserNotifications {
   permission: ReturnType<typeof ref<NotificationPermission>>;
   supported: ReturnType<typeof ref<boolean>>;
   requestPermission: () => Promise<NotificationPermission>;
+}
+
+/** Tab title with the number of sessions waiting on the user; base unchanged at 0. */
+export function waitingTitle(count: number, base: string): string {
+  return count > 0 ? `(${count}) ${base}` : base;
+}
+
+/** Minimal shape of an attention item that notifyNeedsReply reads. */
+export interface NeedsReplyItem {
+  id: string;
+  summary: string;
+  waitingFor?: string | null;
+  session: { name: string | null };
+}
+
+export interface NeedsReplyDeps {
+  /** Item ids already handled; mutated by notifyNeedsReply. */
+  seen: Set<string>;
+  /** True when the page is visible and focused (user is looking at it). */
+  isAttended: () => boolean;
+  show: (title: string, body: string, tag: string) => void;
+}
+
+/**
+ * Notify once per waiting item. Items first seen while the page is attended are
+ * recorded without notifying. Returns the number of notifications shown.
+ */
+export function notifyNeedsReply(items: readonly NeedsReplyItem[], deps: NeedsReplyDeps): number {
+  const attended = deps.isAttended();
+  let shown = 0;
+  for (const item of items) {
+    if (deps.seen.has(item.id)) continue;
+    deps.seen.add(item.id);
+    if (attended) continue;
+    const question = (item.waitingFor ?? '').trim() || item.summary;
+    const body = question.length > 140 ? `${question.slice(0, 140)}…` : question;
+    deps.show(`${item.session.name ?? 'Session'} needs a reply`, body, `needs-reply-${item.id}`);
+    shown += 1;
+  }
+  return shown;
+}
+
+const seenNeedsReply = new Set<string>();
+
+function pageIsAttended(): boolean {
+  return (
+    typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus()
+  );
 }
 
 let registration: ServiceWorkerRegistration | null = null;
@@ -45,14 +94,19 @@ async function ensureServiceWorker(): Promise<ServiceWorkerRegistration | null> 
 
 export function useBrowserNotifications(): UseBrowserNotifications {
   const permission = ref<NotificationPermission>(
-    typeof Notification !== 'undefined' ? (Notification.permission as NotificationPermission) : 'default',
+    typeof Notification !== 'undefined'
+      ? (Notification.permission as NotificationPermission)
+      : 'default',
   );
   const supported = ref<boolean>(
-    typeof Notification !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+    typeof Notification !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator,
   );
 
   const ws = useWebSocket();
   const approvals = useApprovalsStore();
+  const attention = useAttentionStore();
 
   async function requestPermission(): Promise<NotificationPermission> {
     if (!supported.value) return 'denied';
@@ -108,9 +162,37 @@ export function useBrowserNotifications(): UseBrowserNotifications {
       msg.approval.id,
       msg.approval.tool_name ?? null,
       msg.approval.risk_level,
-      msg.approval.prompt_text ?? msg.approval.tool_input ?? msg.approval.tool_name ?? '(no details)',
+      msg.approval.prompt_text ??
+        msg.approval.tool_input ??
+        msg.approval.tool_name ??
+        '(no details)',
     );
   });
+
+  // Sessions waiting for a reply: notify once per item while the page is not in view.
+  const stopNeedsReply = watch(
+    () => attention.needsReply,
+    (items) => {
+      notifyNeedsReply(items, {
+        seen: seenNeedsReply,
+        isAttended: () => permission.value !== 'granted' || pageIsAttended(),
+        show: (title, body, tag) => {
+          try {
+            const n = new Notification(title, { body, tag, icon: '/favicon.ico' });
+            n.onclick = () => {
+              window.focus();
+              window.location.assign('/inbox');
+              n.close();
+            };
+          } catch (err) {
+            // eslint-disable-next-line no-console
+            console.warn('[notifications] needs-reply notification failed', err);
+          }
+        },
+      });
+    },
+    { immediate: true },
+  );
 
   // Listen for action-button clicks forwarded by the service worker.
   function handleSwMessage(event: MessageEvent): void {
@@ -139,6 +221,7 @@ export function useBrowserNotifications(): UseBrowserNotifications {
       navigator.serviceWorker.removeEventListener('message', handleSwMessage);
     }
     offMessage();
+    stopNeedsReply();
   });
 
   return { permission, supported, requestPermission };
