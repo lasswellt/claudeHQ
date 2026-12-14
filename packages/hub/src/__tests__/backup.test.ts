@@ -74,7 +74,13 @@ describe('snapshotBeforeMigrations', () => {
     const db = new Database(file);
     db.exec('DELETE FROM _migrations WHERE id = (SELECT MAX(id) FROM _migrations)');
     db.close();
-    initDatabase(file).close();
+    // Migrations are forward-only and need not be re-runnable (ALTER TABLE ADD COLUMN is not);
+    // what matters is that the snapshot exists before the pending migration runs, even when it fails.
+    try {
+      initDatabase(file).close();
+    } catch {
+      /* re-running an already-applied migration may fail; the snapshot is taken first */
+    }
     expect(readdirSync(path.join(root, 'backups')).length).toBe(1);
   });
 });
