@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "projects-history-resume",
-  "updated": "2026-12-14T11:49:19Z",
+  "updated": "2026-12-14T12:03:57Z",
   "tasks": [
     {
       "id": "T-001",
@@ -36,11 +36,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:52:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/backup.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 504,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:52:39\n\u001b[2m   Duration \u001b[22m 162ms\u001b[2m (transform 36ms, setup 0ms, import 53ms, tests 35ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:52:39Z"
+          },
+          {
+            "cmd": "grep -qE 'export (async )?function backupDatabase' packages/hub/src/backup.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:39Z"
+          },
+          {
+            "cmd": "grep -q 'snapshotBeforeMigrations' packages/hub/src/db.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:39Z"
+          },
+          {
+            "cmd": "grep -q 'startBackupSchedule' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:39Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2463,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Roadmap Wave 0 item 1; infra.md #1. backup.ts exports snapshotBeforeMigrations(db, dir) (sync VACUUM INTO, only when _migrations has rows AND a .sql file is unapplied) and backupDatabase(db, dir) (better-sqlite3 db.backup()), plus startBackupSchedule(db, dir, logger) (every 24h, keep newest 7, returns a stop fn). Dir: CHQ_HUB_BACKUP_DIR else <dir of the db file>/backups. db.ts calls snapshotBeforeMigrations inside runMigrations before the loop. server.ts starts the schedule and stops it onClose. Prepared statements only; never string-built SQL except the VACUUM INTO path, which must be quoted with single quotes doubled.",
       "reuse": {
@@ -88,11 +130,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:53:38Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'featuresCosts' packages/shared/src/config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:53:33Z"
+          },
+          {
+            "cmd": "grep -q 'featuresQueue' packages/shared/src/config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:53:33Z"
+          },
+          {
+            "cmd": "grep -qE 'if \\(features\\.costs\\)' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:53:33Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/features.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1514,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:53:33\n\u001b[2m   Duration \u001b[22m 978ms\u001b[2m (transform 382ms, setup 0ms, import 704ms, tests 178ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:53:34Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 3900,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:53:38Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Roadmap Wave 0 item 2; codebase.md gaps 9-10. Add featuresCosts and featuresQueue (CHQ_HUB_FEATURES_COSTS / _QUEUE, default false) next to featuresScheduler in config.ts; follow how the existing four are read. /api/features gains costs and queue. server.ts registers costRoutes only when features.costs and queueRoutes only when features.queue. The enforcement sweeper is unchanged (it reads an empty table harmlessly)."
     },
@@ -127,11 +211,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:55:06Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE \"\\['/costs', 'costs'\\]\" packages/dashboard/app/stores/features.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:05Z"
+          },
+          {
+            "cmd": "grep -qE \"\\['/queues', 'queue'\\]\" packages/dashboard/app/stores/features.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:05Z"
+          },
+          {
+            "cmd": "! grep -qE 'Nuxt 3|Vuetify 3|Dark/Light' README.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:05Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/features.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 823,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:55:05\n\u001b[2m   Duration \u001b[22m 344ms\u001b[2m (transform 30ms, setup 0ms, import 82ms, tests 2ms, environment 168ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:55:06Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "FeatureKey gains costs and queue; ROUTE_FEATURES maps /costs and /queues. Help hides those sections when off and no longer says Replay or the header Resume work (Resume is rebuilt in T-026). README: Nuxt 4 / Vuetify 4, single dark theme, and mark cost tracking, queue, replay as not yet working for background sessions. New dashboard test covers requiredFeatureFor('/costs') and ('/queues').",
       "reuse": {
@@ -183,11 +302,60 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:52:33Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export function isDormant' packages/dashboard/app/utils/sessionState.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:24Z"
+          },
+          {
+            "cmd": "! grep -q 'SessionEventsTab' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:24Z"
+          },
+          {
+            "cmd": "test ! -e packages/dashboard/app/components/session/SessionEventsTab.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:24Z"
+          },
+          {
+            "cmd": "! grep -q 'session-row__replay' packages/dashboard/app/components/console/SessionRow.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:24Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/sessionState.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 811,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:52:24\n\u001b[2m   Duration \u001b[22m 301ms\u001b[2m (transform 27ms, setup 0ms, import 37ms, tests 4ms, environment 169ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:52:25Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 8850,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:33Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "codebase.md gaps 3, 5, 7. The hub already stores agent_status='dormant' (agent-view.ts agentDisplayStatus); the dashboard never checks it. sessionState.ts gains isDormant(session) and the state readout says Dormant. [id].vue maybeAttach returns early for a dormant session; the page shows a 'Wake and attach' button that calls the existing attach (attach restarts a dormant session, which is now an explicit user act). Remove SessionEventsTab import, tab and file; remove the Replay header link and SessionRow's replay link and emit (T-026 puts Resume there). Keep the page heading change out of scope."
     },
@@ -235,11 +403,67 @@
           "timeout": 400
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:54:29Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:18Z"
+          },
+          {
+            "cmd": "test ! -e packages/dashboard/app/components/session/NewSessionModal.vue",
+            "exit": 0,
+            "duration_ms": 3,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:18Z"
+          },
+          {
+            "cmd": "grep -q 'NewBgSessionDialog' packages/dashboard/app/pages/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:18Z"
+          },
+          {
+            "cmd": "grep -q 'NewBgSessionDialog' 'packages/dashboard/app/pages/machines/[id].vue'",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:18Z"
+          },
+          {
+            "cmd": "! grep -rq 'NewSessionModal' packages/dashboard/app",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:18Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 8763,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:27Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 2557,
+            "tail": "9m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m31 passed\u001b[39m\u001b[22m\u001b[90m (31)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m276 passed\u001b[39m\u001b[22m\u001b[90m (276)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:54:27\n\u001b[2m   Duration \u001b[22m 2.04s\u001b[2m (transform 8.08s, setup 0ms, import 13.51s, tests 1.67s, environment 12.10s)\u001b[22m",
+            "recorded_at": "2026-12-14T11:54:29Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "codebase.md gap 6. Extract the v-dialog and its state (lines ~60-109, ~213-247 of sessions/index.vue) into NewBgSessionDialog.vue with props modelValue and optional machineId (preselect), emit started({sessionId?}). Overview and machine page use it instead of NewSessionModal; delete NewSessionModal.vue. Behaviour is unchanged in this task (still typed cwd); T-014 replaces the cwd field.",
       "reuse": {
@@ -283,11 +507,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:56:18Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'notifyNeedsReply' packages/dashboard/app/composables/useBrowserNotifications.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:17Z"
+          },
+          {
+            "cmd": "grep -q 'waitingTitle' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:17Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/composables/__tests__/useBrowserNotifications.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1132,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:56:18\n\u001b[2m   Duration \u001b[22m 602ms\u001b[2m (transform 90ms, setup 0ms, import 207ms, tests 5ms, environment 279ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:56:18Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "codebase.md gap 1. Today notifications fire for approvals only (useBrowserNotifications.ts:67). Add notifyNeedsReply for attention items that are waiting for input (attention store), deduped per item id, suppressed while the page is visible and focused, with the session name and the question text when present, click opens /inbox. Export a pure waitingTitle(count, base) used by default.vue to set document.title to '(N) claudeHQ' (base unchanged at 0). Tests: dedupe, suppression when visible, title format.",
       "reuse": {
@@ -333,11 +585,60 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:52:55Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export function normaliseRemoteUrl' packages/shared/src/projects.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:53Z"
+          },
+          {
+            "cmd": "grep -q 'export function projectKeyFor' packages/shared/src/projects.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:53Z"
+          },
+          {
+            "cmd": "grep -q 'projects' packages/shared/src/browser.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:53Z"
+          },
+          {
+            "cmd": "! grep -q 'node:' packages/shared/src/projects.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:53Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 661,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m27 passed\u001b[39m\u001b[22m\u001b[90m (27)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:52:53\n\u001b[2m   Duration \u001b[22m 248ms\u001b[2m (transform 78ms, setup 0ms, import 150ms, tests 7ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:52:54Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1080,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:52:55Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "project-design-review.md H3, M3, M4. Pure functions only (no node:*). normaliseRemoteUrl(url): ssh/scp/https/git forms -> 'host/path' without credentials, port, .git suffix or trailing slash; path lowercased only for github.com, gitlab.com, bitbucket.org; local paths, file://, relative remotes -> null. projectKeyFor({remotes: {name,url}[], machineId, path}): use 'origin', else the sole remote; key 'git:<host/path>' or 'path:<machineId>:<path>'. NO root-commit keys. Zod schemas: projectSnapshotEntrySchema (key, name, path, isGit, remoteUrl?, defaultBranch?, currentBranch?, trusted?, lastUsedAt?, worktrees[] {path, branch?}), projectRecordSchema, projectLocationRecordSchema. Field schemas loose: optional fields use .catch(undefined) (review M10). Test-vector table covers ssh, scp-style, https with creds, Azure DevOps https and ssh, GitLab subgroups, case-sensitive host, file://, no remote, two remotes without origin.",
       "reuse": {
@@ -387,11 +688,67 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:54:08Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"z.literal('agent:projects')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:02Z"
+          },
+          {
+            "cmd": "grep -q \"z.literal('hub:projects:refresh')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:02Z"
+          },
+          {
+            "cmd": "grep -q 'capabilities' packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:02Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-projects.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 678,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:54:02\n\u001b[2m   Duration \u001b[22m 257ms\u001b[2m (transform 82ms, setup 0ms, import 159ms, tests 9ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:54:03Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1080,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:04Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2683,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:06Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1739,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:08Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "project-design.md §2 with review M9, M10, M11. agent:register gains capabilities?: string[] and projectRoots?: string[] (optional; old agents unchanged). New agent:projects {machineId, at, projects: projectSnapshotEntrySchema[] max 500} in agentToHubSchema; new hub:projects:refresh {requestId?} in hubToAgentSchema; new dashboard message projects:updated {machineId}. agentViewSessionSchema gains projectKey?: string with .catch(undefined) so a bad value never drops the whole agent:bgsessions batch. hub:bg:start is unchanged on the wire (the hub resolves the path). Test parses each new message and proves a malformed projectKey does not fail the batch.",
       "reuse": {
@@ -429,11 +786,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:54:55Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export async function discoverProjects' packages/agent/src/project-discovery.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:52Z"
+          },
+          {
+            "cmd": "grep -q 'worktree' packages/agent/src/project-discovery.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:52Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-discovery.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 945,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:54:53\n\u001b[2m   Duration \u001b[22m 512ms\u001b[2m (transform 77ms, setup 0ms, import 161ms, tests 263ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:54:53Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1895,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:54:55Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "project-design.md §2 with review M6, M7, M8. discoverProjects({roots, machineId, homeDir, runGit}) -> projectSnapshotEntry[] (max 500). Scan each root one level deep (async readdir, realpath every path). For each git checkout: main checkout = first entry of 'git worktree list --porcelain' (skip if marked bare); climb out of submodules with 'rev-parse --show-superproject-working-tree'; remotes from 'git remote -v'; key via shared projectKeyFor; current branch; worktrees outside the main checkout but inside a root are kept, worktrees under <repo>/.claude/worktrees are not persisted. Non-git folders appear only if Claude history names them. Never list a root itself or an ancestor of another location. Ranking: lastUsedAt from ~/.claude/history.jsonl (read only the 'project' and 'timestamp' fields, never prompt text) and trust from ~/.claude.json projects (path keys and trust flag only). Git via execFile with a timeout, injectable for tests. Tests build real temp git repos (git init, remote add, worktree add).",
       "reuse": {
@@ -483,11 +875,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:56:02Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export class ProjectSync' packages/agent/src/project-sync.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:59Z"
+          },
+          {
+            "cmd": "grep -q 'hub:projects:refresh' packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:59Z"
+          },
+          {
+            "cmd": "grep -q \"capabilities\" packages/agent/src/ws-client.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:59Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-sync.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 960,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m11 passed\u001b[39m\u001b[22m\u001b[90m (11)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:55:59\n\u001b[2m   Duration \u001b[22m 392ms\u001b[2m (transform 95ms, setup 0ms, import 225ms, tests 19ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:56:00Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1883,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:02Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "project-design.md §2 cadence with review M8, M10. ProjectSync class: rescan every 5 min, send agent:projects when the snapshot changes (change detection ignores lastUsedAt, promptCount30d, trusted), always on (re)connect, on hub:projects:refresh (debounced 30s), and at least hourly. register sends capabilities ['projects'] and projectRoots [config.defaultCwd] when set. If defaultCwd is unset, send an empty snapshot and log once. Inject clock and discover fn for tests.",
       "reuse": {
@@ -545,11 +979,67 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:56:08Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s packages/hub/src/migrations/025_projects.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:04Z"
+          },
+          {
+            "cmd": "grep -q 'project_locations' packages/hub/src/migrations/025_projects.sql",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:05Z"
+          },
+          {
+            "cmd": "! grep -qi 'ALTER TABLE sessions' packages/hub/src/migrations/025_projects.sql",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:05Z"
+          },
+          {
+            "cmd": "grep -q 'export function applySnapshot\\|applySnapshot(' packages/hub/src/projects-dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:05Z"
+          },
+          {
+            "cmd": "grep -q 'agent:projects' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:05Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects-dal.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 709,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:56:05\n\u001b[2m   Duration \u001b[22m 306ms\u001b[2m (transform 55ms, setup 0ms, import 80ms, tests 89ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:56:05Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2762,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:08Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "project-design.md §1, §4 with review H1, H2, M8, M9. 025_projects.sql: projects (id TEXT PK, name, remote_url, default_branch, pinned, hidden, created_at/updated_at INTEGER epoch), project_keys (key TEXT PK, project_id, is_primary), project_locations (PK machine_id+path, project_id, kind, branch, is_git, trusted, last_used_at, last_seen_at, missing_since), machines.project_roots TEXT (JSON). NO sessions columns here. projects-dal.ts applySnapshot(machineId, entries) in one transaction with prepared statements; rule when (machine,path) already belongs to P and reports an unknown key: path:->git: P adopts the key; git:->different git: the location moves to the other project. Locations absent from a snapshot get missing_since; delete after 30 days. agent-handler: capabilities held per socket in memory (cleared on close), project_roots stored on register, agent:projects -> applySnapshot -> broadcast projects:updated.",
       "reuse": {
@@ -603,11 +1093,60 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:57:30Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"'/api/projects'\" packages/hub/src/routes/projects.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:27Z"
+          },
+          {
+            "cmd": "grep -q \"'/api/projects/refresh'\" packages/hub/src/routes/projects.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:27Z"
+          },
+          {
+            "cmd": "grep -q 'projectId' packages/hub/src/routes/sessions.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:27Z"
+          },
+          {
+            "cmd": "grep -q 'projectRoutes' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:27Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects-routes.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 681,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:57:28\n\u001b[2m   Duration \u001b[22m 358ms\u001b[2m (transform 94ms, setup 0ms, import 170ms, tests 118ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:57:28Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2306,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:30Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Review H1, M9. GET /api/projects -> [{id, name, remoteUrl, locations:[{machineId, path, kind, branch, isGit, trusted, lastUsedAt, missing}]}] ordered by most recent lastUsedAt, plus machines:[{machineId, projectRoots, capable}]. POST /api/projects/refresh sends hub:projects:refresh to connected agents that have the 'projects' capability (204). bg start body accepts optional projectId + path; when present the hub checks path is a non-missing location of that project on that machine (else 400) and uses it as cwd; the free-path form stays. Zod on bodies; 400/404/409 per fastify-patterns.",
       "reuse": {
@@ -642,13 +1181,41 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:58:19Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"defineStore('projects'\" packages/dashboard/app/stores/projects.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:18Z"
+          },
+          {
+            "cmd": "grep -q 'export function checkoutOptions' packages/dashboard/app/utils/projectChoices.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:18Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/projectChoices.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 696,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:58:19\n\u001b[2m   Duration \u001b[22m 264ms\u001b[2m (transform 32ms, setup 0ms, import 44ms, tests 8ms, environment 139ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:58:19Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "Review M1. Store 'projects' (setup syntax): fetchProjects, refresh (POST /api/projects/refresh then refetch after projects:updated or 3s), loading/error. projectChoices.ts pure: projectOptions(projects, onlineMachineIds, query) ordered by lastUsedAt with search on name and remote; machineOptions(project, online) preselecting the only online location; checkoutOptions(project, machineId) main first, shown only when >1. Types from @chq/shared/browser only.",
+      "notes": "Review M1. Store 'projects' (setup syntax): fetchProjects, refresh (POST /api/projects/refresh then refetch after projects:updated or 3s), loading/error. projectChoices.ts pure: projectOptions(projects, onlineMachineIds, query) ordered by lastUsedAt with search on name and remote; machineOptions(project, online) preselecting the only online location; checkoutOptions(project, machineId) main first, shown only when >1. Types from @chq/shared/browser only. API shape (T-012): GET /api/projects returns {projects:[{id,name,remoteUrl,locations:[...]}], machines:[{machineId,projectRoots,capable}]}; remoteUrl is credential-free host/path.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n \"projects\" packages/dashboard/app/stores",
@@ -694,13 +1261,62 @@
           "timeout": 400
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T12:00:06Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s packages/dashboard/app/components/project/ProjectPicker.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:52Z"
+          },
+          {
+            "cmd": "grep -q 'ProjectPicker' packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:52Z"
+          },
+          {
+            "cmd": "grep -q 'Other folder' packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:52Z"
+          },
+          {
+            "cmd": "grep -q 'projectId' packages/dashboard/app/stores/sessions.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:52Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 10749,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:00:03Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 2831,
+            "tail": "9m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m34 passed\u001b[39m\u001b[22m\u001b[90m (34)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m290 passed\u001b[39m\u001b[22m\u001b[90m (290)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:00:03\n\u001b[2m   Duration \u001b[22m 2.27s\u001b[2m (transform 7.14s, setup 0ms, import 13.88s, tests 2.18s, environment 13.97s)\u001b[22m",
+            "recorded_at": "2026-12-14T12:00:06Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "project-design.md §3 cut back per review M1, M2. Order: Project (searchable, autofocus) -> Machine (hidden when one choice; offline disabled with reason; never disabled for 'untrusted') -> Checkout (only when >1) -> Prompt. 'Other folder...' collapsed link reveals the old absolute-path field. Opening the dialog triggers projects.refresh. Empty state explains when a machine has no project root configured. startBgSession sends {prompt, projectId, path} or {prompt, cwd}. Placeholder '/home/user/project' disappears from the default view.",
+      "notes": "project-design.md §3 cut back per review M1, M2. Order: Project (searchable, autofocus) -> Machine (hidden when one choice; offline disabled with reason; never disabled for 'untrusted') -> Checkout (only when >1) -> Prompt. 'Other folder...' collapsed link reveals the old absolute-path field. Opening the dialog triggers projects.refresh. Empty state explains when a machine has no project root configured. startBgSession sends {prompt, projectId, path} or {prompt, cwd}. Placeholder '/home/user/project' disappears from the default view. From T-013: wire useWebSocket().onMessage('projects:updated', projects.handleUpdated) where the dialog/picker mounts (unsubscribe on unmount). Use the helpers in utils/projectChoices.ts and the store in stores/projects.ts.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n \"Picker|autocomplete\" packages/dashboard/app/components",
@@ -746,11 +1362,60 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:55:31Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export function scrubText' packages/shared/src/scrub.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:27Z"
+          },
+          {
+            "cmd": "grep -q 'export function capText' packages/shared/src/scrub.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:27Z"
+          },
+          {
+            "cmd": "grep -q 'scrubText' packages/agent/src/scrubber.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:27Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/scrub.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 572,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m19 passed\u001b[39m\u001b[22m\u001b[90m (19)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:55:27\n\u001b[2m   Duration \u001b[22m 146ms\u001b[2m (transform 28ms, setup 0ms, import 41ms, tests 9ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:55:27Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run  --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1702,
+            "tail": "�\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m27 passed\u001b[39m\u001b[22m\u001b[90m (27)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m367 passed\u001b[39m\u001b[22m\u001b[90m (367)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:55:28\n\u001b[2m   Duration \u001b[22m 1.31s\u001b[2m (transform 3.85s, setup 0ms, import 6.30s, tests 1.60s, environment 4ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:55:29Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1343,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:55:31Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "history-design-review.md #6, #7. scrubText(text) adds AWS access keys (AKIA...), PEM private-key blocks, and NAME_SECRET|TOKEN|KEY|PASSWORD=value assignments to the existing patterns; capText(text, max=500). Export from index.ts and browser.ts. agent Scrubber keeps its API and delegates. Tests per pattern including the existing ones.",
       "reuse": {
@@ -798,11 +1463,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:56:23Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"z.literal('agent:history:index')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:18Z"
+          },
+          {
+            "cmd": "grep -q 'historySummarySchema' packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:18Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 712,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:56:19\n\u001b[2m   Duration \u001b[22m 273ms\u001b[2m (transform 90ms, setup 0ms, import 175ms, tests 7ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:56:19Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1135,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:20Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2891,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:56:23Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "history-design.md §1 with review #10, #11, #13, #17. agent:history:index {machineId, at, full: boolean, sessions: historySummarySchema[] max 200}. historySummary: sessionId uuid, path, sizeBytes, mtime, launchCwd, lastCwd, title?, firstPrompt? (<=500), lastPrompt? (<=500), model?, entrypoint?, ccVersion?, gitBranch?, firstMessageAt?, lastMessageAt?, messageCount, turnCount, compactionCount, parentSessionId?, lineageVia?, costUsd?, inputTokens?, outputTokens?, projectKey?. Absolute values per file (not deltas). Optional fields use .catch(undefined). capabilities gains 'history'.",
       "reuse": {
@@ -846,11 +1553,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:57:40Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export class HistoryAccumulator' packages/agent/src/history-parse.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:37Z"
+          },
+          {
+            "cmd": "grep -q 'scrubText' packages/agent/src/history-parse.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:37Z"
+          },
+          {
+            "cmd": "test -s packages/agent/src/__tests__/fixtures/history/sample.jsonl",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:37Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-parse.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 629,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:57:38\n\u001b[2m   Duration \u001b[22m 232ms\u001b[2m (transform 71ms, setup 0ms, import 136ms, tests 6ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:57:38Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1523,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:40Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "history-claude-code.md entry types; review #11, #12, #19. Pure, streaming-friendly: a HistoryAccumulator fed line by line (feedLine(line)) and finish() -> summary. Title: custom-title, then agent-name, then ai-title, then first prompt. Cost from the latest cost-state entry, else summed usage. derived-from -> parentSessionId + lineageVia. launchCwd = first entry cwd, lastCwd = last. Prompts scrubbed with shared scrubText and capped with capText. Unknown entry types ignored; malformed lines counted, never thrown. Fixture is synthetic (no real transcript content).",
       "reuse": {
@@ -894,11 +1643,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:59:16Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export class HistoryScanner' packages/agent/src/history-scanner.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:13Z"
+          },
+          {
+            "cmd": "grep -q 'worker_threads' packages/agent/src/history-scanner.ts packages/agent/src/history-worker.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:13Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-scanner.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 910,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:59:13\n\u001b[2m   Duration \u001b[22m 429ms\u001b[2m (transform 109ms, setup 0ms, import 216ms, tests 74ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:59:14Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2585,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:16Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Review #12, #19. HistoryScanner walks $CLAUDE_CONFIG_DIR or ~/.claude/projects/*/<uuid>.jsonl (basename must be a UUID; skip .moved/.orphaned). Parsing runs in a worker_threads worker (history-worker.ts) streaming line by line, one file at a time; a line split across a read boundary is handled. Per-file cache keyed by size, mtime and a head fingerprint (first 4 KiB hash); unchanged files are skipped, a rewritten head reparses from 0. scan() returns changed summaries; fullInventory() returns all. Subagent transcripts are not indexed. Test with a temp CLAUDE_CONFIG_DIR containing fixture files.",
       "reuse": {
@@ -938,13 +1722,48 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T12:00:35Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'agent:history:index' packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:00:30Z"
+          },
+          {
+            "cmd": "grep -q 'CLAUDE_CONFIG_DIR' packages/agent/src/transcript.ts",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:00:30Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/transcript.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1008,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:00:31\n\u001b[2m   Duration \u001b[22m 240ms\u001b[2m (transform 44ms, setup 0ms, import 57ms, tests 50ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T12:00:31Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 3165,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:00:35Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "history-design.md §1 cadence; review #24. On connect: full inventory in batches of <=200 summaries and <512 KiB (full: true on the first). Then every 60s: changed only. capabilities gains 'history'. Transcript reads (daemon ~1030) no longer require the session to be listed: resolve the file by session id under the projects dir, check its launch cwd from the transcript against the root, honour CLAUDE_CONFIG_DIR in transcript.ts:106."
+      "notes": "history-design.md §1 cadence; review #24. On connect: full inventory in batches of <=200 summaries and <512 KiB (full: true on the first). Then every 60s: changed only. capabilities gains 'history'. Transcript reads (daemon ~1030) no longer require the session to be listed: resolve the file by session id under the projects dir, check its launch cwd from the transcript against the root, honour CLAUDE_CONFIG_DIR in transcript.ts:106. HistoryScanner (history-scanner.ts, T-018): scan() returns changed summaries, fullInventory() all. Add 'history' (and nothing else) to the capabilities list that ws-client.ts sends (Tier-1 touch). Wire into daemon.ts next to ProjectSync."
     },
     {
       "id": "T-020",
@@ -990,11 +1809,67 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:58:03Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s packages/hub/src/migrations/026_session_history.sql",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:00Z"
+          },
+          {
+            "cmd": "grep -q 'discovered_via' packages/hub/src/migrations/026_session_history.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:00Z"
+          },
+          {
+            "cmd": "! grep -q 'project_id' packages/hub/src/migrations/026_session_history.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:00Z"
+          },
+          {
+            "cmd": "grep -q 'export function ingestHistory\\|ingestHistory(' packages/hub/src/history-dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:00Z"
+          },
+          {
+            "cmd": "grep -q 'agent:history:index' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:00Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-dal.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 592,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:58:01\n\u001b[2m   Duration \u001b[22m 230ms\u001b[2m (transform 61ms, setup 0ms, import 78ms, tests 76ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:58:01Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2448,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:58:03Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "history-design.md §1 with review #1, #2, #10, #11, #16, #22. 026_session_history.sql adds sessions columns title, first_prompt, last_prompt, model, entrypoint, cc_version, first_message_at, last_message_at, message_count, turn_count, compaction_count, launch_cwd, lineage_via, discovered_via, sort_at; table session_transcripts (machine_id, session_id, path, size_bytes, mtime, state, PK machine_id+session_id); index on (sort_at, id). NO project_id (Wave 3 owns it). ingestHistory(machineId, summaries): resolve row by id = ? OR claude_session_id = ?; new rows get source 'agent_view', status 'completed', discovered_via 'scan', reviewed_at set, ended_at from lastMessageAt; never downgrade a running row; when two machines hold one session the latest lastMessageAt wins machine_id. Cost from history is NOT written to session_costs. parseSessionRow maps the new columns, omitting nulls.",
       "reuse": {
@@ -1049,13 +1924,62 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:59:48Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"'/api/history'\" packages/hub/src/routes/history.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:44Z"
+          },
+          {
+            "cmd": "grep -q 'ESCAPE' packages/hub/src/routes/history.ts packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:44Z"
+          },
+          {
+            "cmd": "grep -q 'discovered_via' packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:44Z"
+          },
+          {
+            "cmd": "grep -q 'historyRoutes' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:44Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-routes.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 940,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:59:44\n\u001b[2m   Duration \u001b[22m 430ms\u001b[2m (transform 66ms, setup 0ms, import 150ms, tests 170ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:59:45Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 3244,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:59:48Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "history-design.md §5; review #2, #18, #22. GET /api/history?q&machine&from&to&status&origin&cursor&limit (default 50, max 200): keyset on (sort_at, id); q matches title, first_prompt, cwd with LIKE and ESCAPE (escape %, _ and the escape char); origin=cli default hides entrypoint sdk-cli unless origin=all. listSessions default (and the dashboard WS initial session snapshot) excludes discovered_via='scan' rows that are not live. Register in server.ts.",
+      "notes": "history-design.md §5; review #2, #18, #22. GET /api/history?q&machine&from&to&status&origin&cursor&limit (default 50, max 200): keyset on (sort_at, id); q matches title, first_prompt, cwd with LIKE and ESCAPE (escape %, _ and the escape char); origin=cli default hides entrypoint sdk-cli unless origin=all. listSessions default (and the dashboard WS initial session snapshot) excludes discovered_via='scan' rows that are not live. Register in server.ts. From T-020: live upserts (dal.ts upsertAgentView) leave sort_at NULL; set sort_at there too (COALESCE(last_message_at, last_activity_at, started_at, created_at)) and COALESCE in the query. Timestamps are epoch seconds.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n \"/api/history\" packages/",
@@ -1097,13 +2021,55 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T12:01:53Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"defineStore('history'\" packages/dashboard/app/stores/history.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:45Z"
+          },
+          {
+            "cmd": "grep -q 'History' packages/dashboard/app/pages/sessions/index.vue",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:45Z"
+          },
+          {
+            "cmd": "grep -q 'origin' packages/dashboard/app/stores/history.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:45Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/history.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 789,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:01:45\n\u001b[2m   Duration \u001b[22m 302ms\u001b[2m (transform 35ms, setup 0ms, import 77ms, tests 7ms, environment 142ms)\u001b[22m",
+            "recorded_at": "2026-12-14T12:01:45Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 7086,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:53Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "history-design.md §5. Store 'history': query state (q, machine, from, to, origin), fetchPage/fetchMore with cursor, loading/empty/error. History tab in sessions/index.vue: filters held in the URL query, debounced search, 'Show programmatic runs' toggle (origin=all), rows reuse ConsoleSessionRow showing title, machine, cwd, last message time, turns. Loading, empty and error-with-retry states.",
+      "notes": "history-design.md §5. Store 'history': query state (q, machine, from, to, origin), fetchPage/fetchMore with cursor, loading/empty/error. History tab in sessions/index.vue: filters held in the URL query, debounced search, 'Show programmatic runs' toggle (origin=all), rows reuse ConsoleSessionRow showing title, machine, cwd, last message time, turns. Loading, empty and error-with-retry states. GET /api/history shape: read packages/hub/src/routes/history.ts. Note GET /api/sessions now hides non-live scan rows by default.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n \"history\" packages/dashboard/app/stores",
@@ -1147,11 +2113,60 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T11:57:23Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"z.literal('hub:bg:resume')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:18Z"
+          },
+          {
+            "cmd": "grep -q \"z.literal('agent:bg:resumed')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:18Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-resume.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 563,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 06:57:18\n\u001b[2m   Duration \u001b[22m 211ms\u001b[2m (transform 74ms, setup 0ms, import 134ms, tests 5ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T11:57:18Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 895,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:19Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2345,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:22Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1434,
+            "tail": "",
+            "recorded_at": "2026-12-14T11:57:23Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "history-design.md §3 adapted to Claude Code 2.1.346, where 'claude --resume <id> --bg' continues under the same id and forks only when the session is already running. New hub:bg:resume {requestId, sessionId, fork: boolean, prompt (1..65536), permissionMode?: 'manual'}; new agent:bg:resumed {requestId, sessionId, ok, resultSessionId?, forked, code?: 'live'|'cwd_missing'|'outside_root'|'no_transcript'|'busy'|'failed', error?}. Legacy hub:session:resume stays until T-025. capabilities gains 'resume'.",
       "reuse": {
@@ -1199,13 +2214,62 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T12:03:34Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export async function resumeSession' packages/agent/src/resume.ts",
+            "exit": 0,
+            "duration_ms": 13,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:32Z"
+          },
+          {
+            "cmd": "grep -q 'fork-session' packages/agent/src/resume.ts",
+            "exit": 0,
+            "duration_ms": 13,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:32Z"
+          },
+          {
+            "cmd": "! grep -q 'Resume not yet implemented' packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 8,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:32Z"
+          },
+          {
+            "cmd": "grep -q 'hub:bg:resume' packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 9,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:32Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/resume.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 808,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m20 passed\u001b[39m\u001b[22m\u001b[90m (20)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:03:32\n\u001b[2m   Duration \u001b[22m 312ms\u001b[2m (transform 111ms, setup 0ms, import 208ms, tests 8ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T12:03:33Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1747,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:34Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "Review #3, #4, #9, #20, #21. resumeSession(req, deps): liveness = listed in 'claude agents --json --all' with a live pid, or ~/.claude/sessions/*.json naming the id with a live pid, or transcript mtime within 30s; live and not fork -> code 'live' (the dashboard opens it instead). Per-session in-process lock -> 'busy'. Transcript must exist (resolve as in T-019) -> else 'no_transcript'; launch cwd from the transcript must exist and be within the root. Command: claude --resume <uuid> --bg [--fork-session] [--permission-mode manual only when not live] -- <prompt>; reuse sendFollowUp's id/copy parsing; forked when the CLI says it started a copy or --fork-session was passed. daemon: handle hub:bg:resume, reply agent:bg:resumed; the 'Resume not yet implemented' log is gone. Advertise 'resume' capability. Verify on devbox (not in tests) that a dormant/ended session resumes under the same id.",
+      "notes": "Review #3, #4, #9, #20, #21. resumeSession(req, deps): liveness = listed in 'claude agents --json --all' with a live pid, or ~/.claude/sessions/*.json naming the id with a live pid, or transcript mtime within 30s; live and not fork -> code 'live' (the dashboard opens it instead). Per-session in-process lock -> 'busy'. Transcript must exist (resolve as in T-019) -> else 'no_transcript'; launch cwd from the transcript must exist and be within the root. Command: claude --resume <uuid> --bg [--fork-session] [--permission-mode manual only when not live] -- <prompt>; reuse sendFollowUp's id/copy parsing; forked when the CLI says it started a copy or --fork-session was passed. daemon: handle hub:bg:resume, reply agent:bg:resumed; the 'Resume not yet implemented' log is gone. Advertise 'resume' capability. Verify on devbox (not in tests) that a dormant/ended session resumes under the same id. Transcript lookup by session id + launch cwd from transcript exists in transcript.ts/daemon.ts (T-019): reuse it. Add 'resume' to capabilities in ws-client.ts (Tier-1).",
       "reuse": {
         "decision": "compose",
         "searched": "rg -n \"sendFollowUp|--resume\" packages/agent/src",
@@ -1257,11 +2321,60 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T12:01:38Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"'/api/sessions/:id/resume-check'\" packages/hub/src/routes/resume.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:35Z"
+          },
+          {
+            "cmd": "grep -q \"'/api/sessions/:id/resume'\" packages/hub/src/routes/resume.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:35Z"
+          },
+          {
+            "cmd": "! grep -q \"'/api/sessions/:id/resume'\" packages/hub/src/routes/sessions.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:35Z"
+          },
+          {
+            "cmd": "grep -q 'resumeRoutes' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:35Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-resume.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 741,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m10 passed\u001b[39m\u001b[22m\u001b[90m (10)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:01:36\n\u001b[2m   Duration \u001b[22m 397ms\u001b[2m (transform 68ms, setup 0ms, import 140ms, tests 178ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-14T12:01:36Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2375,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:01:38Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Review #3, #4, #21. GET /api/sessions/:id/resume-check -> {canResume, reason?, live, machineOnline, agentCapable, permissionNote}. POST /api/sessions/:id/resume {fork?: boolean, prompt: string} -> 409 'agent too old' without the 'resume' capability, 409 offline, 409 when a resume for the id is in flight (hub-side lock), {action:'open', sessionId} when live and not fork, else sends hub:bg:resume and waits 30s for agent:bg:resumed -> 200 {sessionId: resultSessionId ?? id, forked} / 409 with code / 504 on timeout. Remove the legacy POST /api/sessions/:id/resume from sessions.ts. Audit each attempt.",
       "reuse": {
@@ -1316,13 +2429,62 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-12-14T12:03:57Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'resumeSession' packages/dashboard/app/stores/sessions.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:47Z"
+          },
+          {
+            "cmd": "grep -q 'resume-check' packages/dashboard/app/stores/sessions.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:47Z"
+          },
+          {
+            "cmd": "grep -q \"'resume'\" packages/dashboard/app/components/console/SessionRow.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:47Z"
+          },
+          {
+            "cmd": "grep -q 'Fork' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:47Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/sessions.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 849,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m23 passed\u001b[39m\u001b[22m\u001b[90m (23)\u001b[39m\n\u001b[2m   Start at \u001b[22m 07:03:48\n\u001b[2m   Duration \u001b[22m 381ms\u001b[2m (transform 48ms, setup 0ms, import 101ms, tests 18ms, environment 166ms)\u001b[22m",
+            "recorded_at": "2026-12-14T12:03:48Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 9089,
+            "tail": "",
+            "recorded_at": "2026-12-14T12:03:57Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "history-design.md §3 UI. Store: resumeCheck(id), resumeSession(id, {fork, prompt}) returning the session to open. SessionRow shows Resume on ended rows (emit 'resume') where Replay used to be. Session page header: Resume (ended), Fork (any), with ConfirmStrip containing a prompt field prefilled 'Continue where you left off.', text that every permission will be asked, and what is not restored (MCP flags, extra dirs). On {action:'open'} or success, navigate to the returned session. Disabled with the reason from resume-check (offline, agent too old, no transcript)."
+      "notes": "history-design.md §3 UI. Store: resumeCheck(id), resumeSession(id, {fork, prompt}) returning the session to open. SessionRow shows Resume on ended rows (emit 'resume') where Replay used to be. Session page header: Resume (ended), Fork (any), with ConfirmStrip containing a prompt field prefilled 'Continue where you left off.', text that every permission will be asked, and what is not restored (MCP flags, extra dirs). On {action:'open'} or success, navigate to the returned session. Disabled with the reason from resume-check (offline, agent too old, no transcript). scope+packages/dashboard/app/pages/sessions/index.vue (History tab rows from T-022 get Resume too; handle the row's resume emit there). [id].vue ~line 337 still calls the removed legacy resume and expects 201: replace with the new API (200 {sessionId, forked} or {action:'open', sessionId}; 409 with code; 504). Hub routes: packages/hub/src/routes/resume.ts. Agent answers codes live|cwd_missing|outside_root|no_transcript|busy|failed."
     }
   ]
 }
