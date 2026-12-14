@@ -12,6 +12,7 @@ import { createAuditLogger } from './audit-log.js';
 import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
 import { sessionRoutes } from './routes/sessions.js';
+import { resumeRoutes } from './routes/resume.js';
 import { projectRoutes } from './routes/projects.js';
 import { historyRoutes } from './routes/history.js';
 import { reviewRoutes } from './routes/review.js';
@@ -349,6 +350,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await machineRoutes(app, dal);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
   await projectRoutes(app, db, agentHandler, auditLogger);
+  await resumeRoutes(app, dal, agentHandler, auditLogger);
   await reviewRoutes(app, dal);
   await historyRoutes(app, dal);
   await activityRoutes(app, db);
