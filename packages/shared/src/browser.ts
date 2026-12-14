@@ -74,6 +74,12 @@ export {
   sessionEndHookSchema,
   userPromptSubmitHookSchema,
   notificationHookSchema,
+  agentProjectsSchema,
+  type AgentProjectsMessage,
+  hubProjectsRefreshSchema,
+  type HubProjectsRefreshMessage,
+  projectsUpdatedSchema,
+  type ProjectsUpdatedMessage,
 } from './protocol.js';
 
 export {

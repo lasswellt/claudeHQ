@@ -120,6 +120,12 @@ export {
   resourceTypeSchema,
   subscribeSchema,
   unsubscribeSchema,
+  agentProjectsSchema,
+  type AgentProjectsMessage,
+  hubProjectsRefreshSchema,
+  type HubProjectsRefreshMessage,
+  projectsUpdatedSchema,
+  type ProjectsUpdatedMessage,
 } from './protocol.js';
 
 // Config
