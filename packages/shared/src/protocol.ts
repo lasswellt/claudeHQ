@@ -453,6 +453,45 @@ export const agentSessionFactsSchema = z.object({
 });
 export type AgentSessionFactsMessage = z.infer<typeof agentSessionFactsSchema>;
 
+export const historySummarySchema = z.object({
+  sessionId: z.string().uuid(),
+  path: z.string().max(1024),
+  sizeBytes: z.number().int().nonnegative(),
+  mtime: z.number(),
+  launchCwd: z.string().max(1024),
+  lastCwd: z.string().max(1024),
+  // Optional fields are tolerant: one bad value must not drop the whole agent:history:index batch.
+  title: z.string().max(500).optional().catch(undefined),
+  firstPrompt: z.string().max(500).optional().catch(undefined),
+  lastPrompt: z.string().max(500).optional().catch(undefined),
+  model: z.string().max(128).optional().catch(undefined),
+  entrypoint: z.string().max(64).optional().catch(undefined),
+  ccVersion: z.string().max(64).optional().catch(undefined),
+  gitBranch: z.string().max(256).optional().catch(undefined),
+  firstMessageAt: z.number().optional().catch(undefined),
+  lastMessageAt: z.number().optional().catch(undefined),
+  messageCount: z.number().int().nonnegative(),
+  turnCount: z.number().int().nonnegative(),
+  compactionCount: z.number().int().nonnegative(),
+  parentSessionId: z.string().uuid().optional().catch(undefined),
+  lineageVia: z.string().max(64).optional().catch(undefined),
+  costUsd: z.number().nonnegative().optional().catch(undefined),
+  inputTokens: z.number().int().nonnegative().optional().catch(undefined),
+  outputTokens: z.number().int().nonnegative().optional().catch(undefined),
+  projectKey: z.string().max(512).optional().catch(undefined),
+});
+export type HistorySummary = z.infer<typeof historySummarySchema>;
+
+export const agentHistoryIndexSchema = z.object({
+  type: z.literal('agent:history:index'),
+  machineId: z.string(),
+  at: z.number(),
+  /** true: sessions is the complete index (hub may prune absent rows); false: partial batch. */
+  full: z.boolean(),
+  sessions: z.array(historySummarySchema).max(200),
+});
+export type AgentHistoryIndexMessage = z.infer<typeof agentHistoryIndexSchema>;
+
 export const agentToHubSchema = z.discriminatedUnion('type', [
   agentRegisterSchema,
   agentHeartbeatSchema,
@@ -484,6 +523,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentSessionRehostedSchema,
   agentSessionFactsSchema,
   agentProjectsSchema,
+  agentHistoryIndexSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 
