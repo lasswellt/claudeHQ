@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMachinesStore } from '../../stores/machines';
 import { useSessionsStore } from '../../stores/sessions';
-import NewSessionModal from '../../components/session/NewSessionModal.vue';
+import NewBgSessionDialog from '../../components/session/NewBgSessionDialog.vue';
 import MachineHealth from '../../components/machine/MachineHealth.vue';
 
 definePageMeta({ layout: 'default' });
@@ -127,10 +127,10 @@ const statusColor: Record<string, string> = {
       </v-list>
     </template>
 
-    <NewSessionModal
+    <NewBgSessionDialog
       v-model="showNewSession"
-      :default-machine-id="machineId"
-      @created="(id: string) => router.push(`/sessions/${id}`)"
+      :machine-id="machineId"
+      @started="(p: { sessionId?: string }) => p.sessionId && router.push(`/sessions/${p.sessionId}`)"
     />
   </div>
 </template>

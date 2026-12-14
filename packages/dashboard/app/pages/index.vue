@@ -9,7 +9,7 @@ import ConsoleTriagePanel from '../components/console/TriagePanel.vue';
 import { useSessionsStore } from '../stores/sessions';
 import { useMachinesStore } from '../stores/machines';
 import MachineCard from '../components/machine/MachineCard.vue';
-import NewSessionModal from '../components/session/NewSessionModal.vue';
+import NewBgSessionDialog from '../components/session/NewBgSessionDialog.vue';
 
 definePageMeta({ layout: 'default' });
 
@@ -70,8 +70,8 @@ function goToReplay(id: string): void {
   router.push(`/sessions/${id}/replay`);
 }
 
-function onSessionCreated(id: string): void {
-  router.push(`/sessions/${id}`);
+function onSessionStarted(payload: { sessionId?: string }): void {
+  if (payload.sessionId) router.push(`/sessions/${payload.sessionId}`);
 }
 
 const statusColor: Record<string, string> = {
@@ -191,7 +191,7 @@ const statusColor: Record<string, string> = {
 
     </template>
 
-    <NewSessionModal v-model="showNewSession" @created="onSessionCreated" />
+    <NewBgSessionDialog v-model="showNewSession" @started="onSessionStarted" />
   </div>
 </template>
 

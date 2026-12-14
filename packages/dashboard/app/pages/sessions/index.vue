@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useSessionsStore } from '../../stores/sessions';
 import { useMachinesStore } from '../../stores/machines';
 import { useWebSocket } from '../../composables/useWebSocket';
+import NewBgSessionDialog from '../../components/session/NewBgSessionDialog.vue';
 
 definePageMeta({ layout: 'default' });
 
@@ -58,51 +59,11 @@ function machineName(id: string): string {
   return machinesStore.machineById.get(id)?.display_name ?? id;
 }
 
-// Background (agent-view) session dialog
 const showNew = ref(false);
-const newMachine = ref<string | null>(null);
-const newCwd = ref('');
-const newPrompt = ref('');
-const starting = ref(false);
-const startError = ref<string | null>(null);
-const showPendingSnack = ref(false);
 
-const cwdRule = (v: string): boolean | string =>
-  v.startsWith('/') || 'Must be an absolute path (start with /)';
-const canStart = computed(
-  () => !!newMachine.value && newCwd.value.startsWith('/') && newPrompt.value.trim().length > 0,
-);
-const machineItems = computed(() =>
-  machinesStore.onlineMachines.map((m) => ({ title: m.display_name ?? m.id, value: m.id })),
-);
-
-function openNew(): void {
-  startError.value = null;
-  showNew.value = true;
-}
-
-async function startSession(): Promise<void> {
-  if (!newMachine.value || !canStart.value) return;
-  starting.value = true;
-  startError.value = null;
-  try {
-    const result = await sessionsStore.startBgSession(newMachine.value, {
-      prompt: newPrompt.value.trim(),
-      cwd: newCwd.value,
-    });
-    showNew.value = false;
-    newPrompt.value = '';
-    if (result.status === 201 && result.sessionId) {
-      await router.push(`/sessions/${result.sessionId}`);
-    } else {
-      showPendingSnack.value = true;
-      sessionsStore.fetchSessions();
-    }
-  } catch (e) {
-    startError.value = e instanceof Error ? e.message : 'Failed to start session';
-  } finally {
-    starting.value = false;
-  }
+function onStarted(payload: { sessionId?: string }): void {
+  if (payload.sessionId) void router.push(`/sessions/${payload.sessionId}`);
+  else void sessionsStore.fetchSessions();
 }
 
 // CAP-010: start from the tab's group, narrow by the store's selected tags,
@@ -142,16 +103,13 @@ function goToSession(id: string): void {
   void router.push(`/sessions/${id}`);
 }
 
-function goToReplay(id: string): void {
-  void router.push(`/sessions/${id}/replay`);
-}
 </script>
 
 <template>
   <div class="sessions">
     <header class="sessions__header">
       <h1 class="sessions__title">Sessions</h1>
-      <button type="button" class="sessions__btn" @click="openNew">New session</button>
+      <button type="button" class="sessions__btn" @click="showNew = true">New session</button>
       <NuxtLink to="/sessions/grid" class="sessions__btn">Grid</NuxtLink>
     </header>
 
@@ -206,48 +164,10 @@ function goToReplay(id: string): void {
         :machine-name="machineName(s.machine_id)"
         :now="now"
         @open="goToSession"
-        @replay="goToReplay"
       />
     </ConsoleRowList>
 
-    <v-dialog v-model="showNew" max-width="560">
-      <v-card>
-        <v-card-title>New background session</v-card-title>
-        <v-card-text>
-          <v-alert v-if="startError" type="error" variant="tonal" class="mb-3">{{ startError }}</v-alert>
-          <v-alert v-if="machineItems.length === 0" type="warning" variant="tonal" class="mb-3">
-            No machines are online.
-          </v-alert>
-          <v-select
-            v-model="newMachine"
-            :items="machineItems"
-            label="Machine"
-            variant="outlined"
-            density="compact"
-          />
-          <v-text-field
-            v-model="newCwd"
-            label="Working directory"
-            placeholder="/home/user/project"
-            :rules="[cwdRule]"
-            variant="outlined"
-            density="compact"
-          />
-          <v-textarea v-model="newPrompt" label="Prompt" rows="4" variant="outlined" />
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="showNew = false">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" :loading="starting" :disabled="!canStart" @click="startSession">
-            Start
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <v-snackbar v-model="showPendingSnack" timeout="5000">
-      Started — it will appear in the list shortly
-    </v-snackbar>
+    <NewBgSessionDialog v-model="showNew" @started="onStarted" />
   </div>
 </template>
 
