@@ -1,0 +1,1328 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "projects-history-resume",
+  "updated": "2026-12-14T11:49:19Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Hub backs up its database nightly and snapshots it before pending migrations",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/backup.ts",
+        "packages/hub/src/db.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/backup.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/backup.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export (async )?function backupDatabase' packages/hub/src/backup.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'snapshotBeforeMigrations' packages/hub/src/db.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'startBackupSchedule' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Roadmap Wave 0 item 1; infra.md #1. backup.ts exports snapshotBeforeMigrations(db, dir) (sync VACUUM INTO, only when _migrations has rows AND a .sql file is unapplied) and backupDatabase(db, dir) (better-sqlite3 db.backup()), plus startBackupSchedule(db, dir, logger) (every 24h, keep newest 7, returns a stop fn). Dir: CHQ_HUB_BACKUP_DIR else <dir of the db file>/backups. db.ts calls snapshotBeforeMigrations inside runMigrations before the loop. server.ts starts the schedule and stops it onClose. Prepared statements only; never string-built SQL except the VACUUM INTO path, which must be quoted with single quotes doubled.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"backup|VACUUM INTO\" packages/hub/src scripts/",
+        "candidates": [
+          {
+            "path": "scripts/backup.sh",
+            "verdict": "runs sqlite3 inside the container, which the image lacks; host-side, cannot run on migration"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-002",
+      "title": "Costs and Queue become feature flags that default off, because nothing feeds them",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/config.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/features.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'featuresCosts' packages/shared/src/config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'featuresQueue' packages/shared/src/config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'if \\(features\\.costs\\)' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/features.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Roadmap Wave 0 item 2; codebase.md gaps 9-10. Add featuresCosts and featuresQueue (CHQ_HUB_FEATURES_COSTS / _QUEUE, default false) next to featuresScheduler in config.ts; follow how the existing four are read. /api/features gains costs and queue. server.ts registers costRoutes only when features.costs and queueRoutes only when features.queue. The enforcement sweeper is unchanged (it reads an empty table harmlessly)."
+    },
+    {
+      "id": "T-003",
+      "title": "Nav, Help and README stop advertising Costs, Queue and Replay while they have no data",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/features.ts",
+        "packages/dashboard/app/pages/help/index.vue",
+        "README.md",
+        "packages/dashboard/app/stores/__tests__/features.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"\\['/costs', 'costs'\\]\" packages/dashboard/app/stores/features.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"\\['/queues', 'queue'\\]\" packages/dashboard/app/stores/features.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qE 'Nuxt 3|Vuetify 3|Dark/Light' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/features.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "FeatureKey gains costs and queue; ROUTE_FEATURES maps /costs and /queues. Help hides those sections when off and no longer says Replay or the header Resume work (Resume is rebuilt in T-026). README: Nuxt 4 / Vuetify 4, single dark theme, and mark cost tracking, queue, replay as not yet working for background sessions. New dashboard test covers requiredFeatureFor('/costs') and ('/queues').",
+      "reuse": {
+        "decision": "extend",
+        "searched": "rg -n ROUTE_FEATURES packages/dashboard/app",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/stores/features.ts",
+            "verdict": "extend FeatureKey and ROUTE_FEATURES"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-004",
+      "title": "Session page shows dormant sessions as dormant, does not restart them on open, and drops the empty Events tab and dead Replay links",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/components/console/SessionRow.vue",
+        "packages/dashboard/app/utils/sessionState.ts",
+        "packages/dashboard/app/utils/__tests__/sessionState.test.ts",
+        "packages/dashboard/app/components/session/SessionEventsTab.vue"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'export function isDormant' packages/dashboard/app/utils/sessionState.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'SessionEventsTab' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "test ! -e packages/dashboard/app/components/session/SessionEventsTab.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'session-row__replay' packages/dashboard/app/components/console/SessionRow.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/sessionState.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "codebase.md gaps 3, 5, 7. The hub already stores agent_status='dormant' (agent-view.ts agentDisplayStatus); the dashboard never checks it. sessionState.ts gains isDormant(session) and the state readout says Dormant. [id].vue maybeAttach returns early for a dormant session; the page shows a 'Wake and attach' button that calls the existing attach (attach restarts a dormant session, which is now an explicit user act). Remove SessionEventsTab import, tab and file; remove the Replay header link and SessionRow's replay link and emit (T-026 puts Resume there). Keep the page heading change out of scope."
+    },
+    {
+      "id": "T-005",
+      "title": "One New session dialog everywhere; the old PTY dialog is gone",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+        "packages/dashboard/app/pages/sessions/index.vue",
+        "packages/dashboard/app/pages/index.vue",
+        "packages/dashboard/app/pages/machines/[id].vue",
+        "packages/dashboard/app/components/session/NewSessionModal.vue"
+      ],
+      "depends_on": [
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "test ! -e packages/dashboard/app/components/session/NewSessionModal.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'NewBgSessionDialog' packages/dashboard/app/pages/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'NewBgSessionDialog' 'packages/dashboard/app/pages/machines/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -rq 'NewSessionModal' packages/dashboard/app",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+          "timeout": 400
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "codebase.md gap 6. Extract the v-dialog and its state (lines ~60-109, ~213-247 of sessions/index.vue) into NewBgSessionDialog.vue with props modelValue and optional machineId (preselect), emit started({sessionId?}). Overview and machine page use it instead of NewSessionModal; delete NewSessionModal.vue. Behaviour is unchanged in this task (still typed cwd); T-014 replaces the cwd field.",
+      "reuse": {
+        "decision": "consolidate",
+        "searched": "rg -n \"NewSessionModal|New background session\" packages/dashboard/app",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/pages/sessions/index.vue",
+            "verdict": "source of the bg dialog; extract it"
+          },
+          {
+            "path": "packages/dashboard/app/components/session/NewSessionModal.vue",
+            "verdict": "starts legacy PTY sessions; delete"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-006",
+      "title": "Browser notification and a tab-title count when a session needs a reply",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useBrowserNotifications.ts",
+        "packages/dashboard/app/layouts/default.vue",
+        "packages/dashboard/app/composables/__tests__/useBrowserNotifications.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'notifyNeedsReply' packages/dashboard/app/composables/useBrowserNotifications.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'waitingTitle' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/composables/__tests__/useBrowserNotifications.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "codebase.md gap 1. Today notifications fire for approvals only (useBrowserNotifications.ts:67). Add notifyNeedsReply for attention items that are waiting for input (attention store), deduped per item id, suppressed while the page is visible and focused, with the session name and the question text when present, click opens /inbox. Export a pure waitingTitle(count, base) used by default.vue to set document.title to '(N) claudeHQ' (base unchanged at 0). Tests: dedupe, suppression when visible, title format.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls test dirs for an existing file of this name",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-007",
+      "title": "Shared project keys: one normaliser for git remotes and folder paths, with test vectors, exported to the browser",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/projects.ts",
+        "packages/shared/src/index.ts",
+        "packages/shared/src/browser.ts",
+        "packages/shared/src/__tests__/projects.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'export function normaliseRemoteUrl' packages/shared/src/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function projectKeyFor' packages/shared/src/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'projects' packages/shared/src/browser.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'node:' packages/shared/src/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "project-design-review.md H3, M3, M4. Pure functions only (no node:*). normaliseRemoteUrl(url): ssh/scp/https/git forms -> 'host/path' without credentials, port, .git suffix or trailing slash; path lowercased only for github.com, gitlab.com, bitbucket.org; local paths, file://, relative remotes -> null. projectKeyFor({remotes: {name,url}[], machineId, path}): use 'origin', else the sole remote; key 'git:<host/path>' or 'path:<machineId>:<path>'. NO root-commit keys. Zod schemas: projectSnapshotEntrySchema (key, name, path, isGit, remoteUrl?, defaultBranch?, currentBranch?, trusted?, lastUsedAt?, worktrees[] {path, branch?}), projectRecordSchema, projectLocationRecordSchema. Field schemas loose: optional fields use .catch(undefined) (review M10). Test-vector table covers ssh, scp-style, https with creds, Azure DevOps https and ssh, GitLab subgroups, case-sensitive host, file://, no remote, two remotes without origin.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"normali[sz]e.*(url|remote)|projectKey\" packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "Protocol carries agent capabilities, project roots and project snapshots",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/protocol-projects.test.ts"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"z.literal('agent:projects')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"z.literal('hub:projects:refresh')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'capabilities' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-projects.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "project-design.md §2 with review M9, M10, M11. agent:register gains capabilities?: string[] and projectRoots?: string[] (optional; old agents unchanged). New agent:projects {machineId, at, projects: projectSnapshotEntrySchema[] max 500} in agentToHubSchema; new hub:projects:refresh {requestId?} in hubToAgentSchema; new dashboard message projects:updated {machineId}. agentViewSessionSchema gains projectKey?: string with .catch(undefined) so a bad value never drops the whole agent:bgsessions batch. hub:bg:start is unchanged on the wire (the hub resolves the path). Test parses each new message and proves a malformed projectKey does not fail the batch.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls test dirs for an existing file of this name",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-009",
+      "title": "Agent discovers projects under its root without anyone typing a path",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/project-discovery.ts",
+        "packages/agent/src/__tests__/project-discovery.test.ts"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export async function discoverProjects' packages/agent/src/project-discovery.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'worktree' packages/agent/src/project-discovery.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-discovery.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "project-design.md §2 with review M6, M7, M8. discoverProjects({roots, machineId, homeDir, runGit}) -> projectSnapshotEntry[] (max 500). Scan each root one level deep (async readdir, realpath every path). For each git checkout: main checkout = first entry of 'git worktree list --porcelain' (skip if marked bare); climb out of submodules with 'rev-parse --show-superproject-working-tree'; remotes from 'git remote -v'; key via shared projectKeyFor; current branch; worktrees outside the main checkout but inside a root are kept, worktrees under <repo>/.claude/worktrees are not persisted. Non-git folders appear only if Claude history names them. Never list a root itself or an ancestor of another location. Ranking: lastUsedAt from ~/.claude/history.jsonl (read only the 'project' and 'timestamp' fields, never prompt text) and trust from ~/.claude.json projects (path keys and trust flag only). Git via execFile with a timeout, injectable for tests. Tests build real temp git repos (git init, remote add, worktree add).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"readdir|worktree list|history.jsonl\" packages/agent/src",
+        "candidates": [
+          {
+            "path": "packages/agent/src/attach-pool.ts",
+            "verdict": "reuse isWithinRoot"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-010",
+      "title": "Agent sends its project snapshot on connect, on change, on request and hourly",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/project-sync.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/ws-client.ts",
+        "packages/agent/src/__tests__/project-sync.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export class ProjectSync' packages/agent/src/project-sync.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hub:projects:refresh' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"capabilities\" packages/agent/src/ws-client.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-sync.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "project-design.md §2 cadence with review M8, M10. ProjectSync class: rescan every 5 min, send agent:projects when the snapshot changes (change detection ignores lastUsedAt, promptCount30d, trusted), always on (re)connect, on hub:projects:refresh (debounced 30s), and at least hourly. register sends capabilities ['projects'] and projectRoots [config.defaultCwd] when set. If defaultCwd is unset, send an empty snapshot and log once. Inject clock and discover fn for tests.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"setInterval|onConnect|agent:register\" packages/agent/src/daemon.ts packages/agent/src/ws-client.ts",
+        "candidates": [
+          {
+            "path": "packages/agent/src/daemon.ts",
+            "verdict": "wire the syncer next to syncBgSessions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-011",
+      "title": "Hub stores projects and their locations per machine, with a written rule for keys that change",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/025_projects.sql",
+        "packages/hub/src/projects-dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/projects-dal.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/hub/src/migrations/025_projects.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'project_locations' packages/hub/src/migrations/025_projects.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qi 'ALTER TABLE sessions' packages/hub/src/migrations/025_projects.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function applySnapshot\\|applySnapshot(' packages/hub/src/projects-dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'agent:projects' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "project-design.md §1, §4 with review H1, H2, M8, M9. 025_projects.sql: projects (id TEXT PK, name, remote_url, default_branch, pinned, hidden, created_at/updated_at INTEGER epoch), project_keys (key TEXT PK, project_id, is_primary), project_locations (PK machine_id+path, project_id, kind, branch, is_git, trusted, last_used_at, last_seen_at, missing_since), machines.project_roots TEXT (JSON). NO sessions columns here. projects-dal.ts applySnapshot(machineId, entries) in one transaction with prepared statements; rule when (machine,path) already belongs to P and reports an unknown key: path:->git: P adopts the key; git:->different git: the location moves to the other project. Locations absent from a snapshot get missing_since; delete after 30 days. agent-handler: capabilities held per socket in memory (cleared on close), project_roots stored on register, agent:projects -> applySnapshot -> broadcast projects:updated.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"projects|repos\" packages/hub/src/migrations packages/hub/src/dal.ts",
+        "candidates": [
+          {
+            "path": "packages/hub/src/migrations/007_workforce.sql",
+            "verdict": "repos stays as the container-job registry; not merged (five FKs)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-012",
+      "title": "Projects API, and starting a session from a project checks the chosen path belongs to it",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/projects.ts",
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/projects-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-011",
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"'/api/projects'\" packages/hub/src/routes/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'/api/projects/refresh'\" packages/hub/src/routes/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'projectId' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'projectRoutes' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Review H1, M9. GET /api/projects -> [{id, name, remoteUrl, locations:[{machineId, path, kind, branch, isGit, trusted, lastUsedAt, missing}]}] ordered by most recent lastUsedAt, plus machines:[{machineId, projectRoots, capable}]. POST /api/projects/refresh sends hub:projects:refresh to connected agents that have the 'projects' capability (204). bg start body accepts optional projectId + path; when present the hub checks path is a non-missing location of that project on that machine (else 400) and uses it as cwd; the free-path form stays. Zod on bodies; 400/404/409 per fastify-patterns.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"/api/projects\" packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-013",
+      "title": "Dashboard projects store and the picker's choice logic",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/projects.ts",
+        "packages/dashboard/app/utils/projectChoices.ts",
+        "packages/dashboard/app/utils/__tests__/projectChoices.test.ts"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"defineStore('projects'\" packages/dashboard/app/stores/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function checkoutOptions' packages/dashboard/app/utils/projectChoices.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/projectChoices.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Review M1. Store 'projects' (setup syntax): fetchProjects, refresh (POST /api/projects/refresh then refetch after projects:updated or 3s), loading/error. projectChoices.ts pure: projectOptions(projects, onlineMachineIds, query) ordered by lastUsedAt with search on name and remote; machineOptions(project, online) preselecting the only online location; checkoutOptions(project, machineId) main first, shown only when >1. Types from @chq/shared/browser only.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"projects\" packages/dashboard/app/stores",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-014",
+      "title": "New session dialog picks a project instead of asking for a working directory",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/project/ProjectPicker.vue",
+        "packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+        "packages/dashboard/app/stores/sessions.ts"
+      ],
+      "depends_on": [
+        "T-013",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/dashboard/app/components/project/ProjectPicker.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ProjectPicker' packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'Other folder' packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'projectId' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run --reporter=dot)",
+          "timeout": 400
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "project-design.md §3 cut back per review M1, M2. Order: Project (searchable, autofocus) -> Machine (hidden when one choice; offline disabled with reason; never disabled for 'untrusted') -> Checkout (only when >1) -> Prompt. 'Other folder...' collapsed link reveals the old absolute-path field. Opening the dialog triggers projects.refresh. Empty state explains when a machine has no project root configured. startBgSession sends {prompt, projectId, path} or {prompt, cwd}. Placeholder '/home/user/project' disappears from the default view.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"Picker|autocomplete\" packages/dashboard/app/components",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-015",
+      "title": "Secret scrubber lives in shared, catches more secret shapes and caps stored prompt text",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/scrub.ts",
+        "packages/shared/src/index.ts",
+        "packages/agent/src/scrubber.ts",
+        "packages/shared/src/__tests__/scrub.test.ts"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export function scrubText' packages/shared/src/scrub.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function capText' packages/shared/src/scrub.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'scrubText' packages/agent/src/scrubber.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/scrub.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run  --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design-review.md #6, #7. scrubText(text) adds AWS access keys (AKIA...), PEM private-key blocks, and NAME_SECRET|TOKEN|KEY|PASSWORD=value assignments to the existing patterns; capText(text, max=500). Export from index.ts and browser.ts. agent Scrubber keeps its API and delegates. Tests per pattern including the existing ones.",
+      "reuse": {
+        "decision": "generalize",
+        "searched": "rg -n \"Scrubber|scrub\" packages/",
+        "candidates": [
+          {
+            "path": "packages/agent/src/scrubber.ts",
+            "verdict": "8 patterns, agent-only; move the patterns to shared and keep the class as a thin wrapper"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-016",
+      "title": "Protocol carries indexed past-session summaries from agent to hub",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/protocol-history.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-015"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"z.literal('agent:history:index')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'historySummarySchema' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §1 with review #10, #11, #13, #17. agent:history:index {machineId, at, full: boolean, sessions: historySummarySchema[] max 200}. historySummary: sessionId uuid, path, sizeBytes, mtime, launchCwd, lastCwd, title?, firstPrompt? (<=500), lastPrompt? (<=500), model?, entrypoint?, ccVersion?, gitBranch?, firstMessageAt?, lastMessageAt?, messageCount, turnCount, compactionCount, parentSessionId?, lineageVia?, costUsd?, inputTokens?, outputTokens?, projectKey?. Absolute values per file (not deltas). Optional fields use .catch(undefined). capabilities gains 'history'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls test dirs for an existing file of this name",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-017",
+      "title": "Agent parses one Claude Code transcript into a scrubbed session summary",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/history-parse.ts",
+        "packages/agent/src/__tests__/history-parse.test.ts",
+        "packages/agent/src/__tests__/fixtures/history/sample.jsonl"
+      ],
+      "depends_on": [
+        "T-015",
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export class HistoryAccumulator' packages/agent/src/history-parse.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'scrubText' packages/agent/src/history-parse.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "test -s packages/agent/src/__tests__/fixtures/history/sample.jsonl",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-parse.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-claude-code.md entry types; review #11, #12, #19. Pure, streaming-friendly: a HistoryAccumulator fed line by line (feedLine(line)) and finish() -> summary. Title: custom-title, then agent-name, then ai-title, then first prompt. Cost from the latest cost-state entry, else summed usage. derived-from -> parentSessionId + lineageVia. launchCwd = first entry cwd, lastCwd = last. Prompts scrubbed with shared scrubText and capped with capText. Unknown entry types ignored; malformed lines counted, never thrown. Fixture is synthetic (no real transcript content).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"jsonl|cost-state|ai-title\" packages/agent/src",
+        "candidates": [
+          {
+            "path": "packages/agent/src/transcript.ts",
+            "verdict": "tail reader for display; different job"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-018",
+      "title": "Agent scans every transcript off the event loop and reports only what changed",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/history-scanner.ts",
+        "packages/agent/src/history-worker.ts",
+        "packages/agent/src/__tests__/history-scanner.test.ts"
+      ],
+      "depends_on": [
+        "T-017"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export class HistoryScanner' packages/agent/src/history-scanner.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'worker_threads' packages/agent/src/history-scanner.ts packages/agent/src/history-worker.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-scanner.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Review #12, #19. HistoryScanner walks $CLAUDE_CONFIG_DIR or ~/.claude/projects/*/<uuid>.jsonl (basename must be a UUID; skip .moved/.orphaned). Parsing runs in a worker_threads worker (history-worker.ts) streaming line by line, one file at a time; a line split across a read boundary is handled. Per-file cache keyed by size, mtime and a head fingerprint (first 4 KiB hash); unchanged files are skipped, a rewritten head reparses from 0. scan() returns changed summaries; fullInventory() returns all. Subagent transcripts are not indexed. Test with a temp CLAUDE_CONFIG_DIR containing fixture files.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"worker_threads|createReadStream\" packages/agent/src",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-019",
+      "title": "Agent sends history on connect and every minute, and can show the transcript of a session that has ended",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/transcript.ts",
+        "packages/agent/src/__tests__/transcript.test.ts"
+      ],
+      "depends_on": [
+        "T-018",
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'agent:history:index' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CLAUDE_CONFIG_DIR' packages/agent/src/transcript.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/transcript.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §1 cadence; review #24. On connect: full inventory in batches of <=200 summaries and <512 KiB (full: true on the first). Then every 60s: changed only. capabilities gains 'history'. Transcript reads (daemon ~1030) no longer require the session to be listed: resolve the file by session id under the projects dir, check its launch cwd from the transcript against the root, honour CLAUDE_CONFIG_DIR in transcript.ts:106."
+    },
+    {
+      "id": "T-020",
+      "title": "Hub indexes past sessions from every machine without flooding Review or touching live rows",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/026_session_history.sql",
+        "packages/hub/src/history-dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/history-dal.test.ts"
+      ],
+      "depends_on": [
+        "T-016",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s packages/hub/src/migrations/026_session_history.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'discovered_via' packages/hub/src/migrations/026_session_history.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'project_id' packages/hub/src/migrations/026_session_history.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function ingestHistory\\|ingestHistory(' packages/hub/src/history-dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'agent:history:index' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §1 with review #1, #2, #10, #11, #16, #22. 026_session_history.sql adds sessions columns title, first_prompt, last_prompt, model, entrypoint, cc_version, first_message_at, last_message_at, message_count, turn_count, compaction_count, launch_cwd, lineage_via, discovered_via, sort_at; table session_transcripts (machine_id, session_id, path, size_bytes, mtime, state, PK machine_id+session_id); index on (sort_at, id). NO project_id (Wave 3 owns it). ingestHistory(machineId, summaries): resolve row by id = ? OR claude_session_id = ?; new rows get source 'agent_view', status 'completed', discovered_via 'scan', reviewed_at set, ended_at from lastMessageAt; never downgrade a running row; when two machines hold one session the latest lastMessageAt wins machine_id. Cost from history is NOT written to session_costs. parseSessionRow maps the new columns, omitting nulls.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"upsertAgentView|claude_session_id\" packages/hub/src/dal.ts",
+        "candidates": [
+          {
+            "path": "packages/hub/src/dal.ts",
+            "verdict": "follow the id OR claude_session_id lookup at dal.ts:63-65"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-021",
+      "title": "History API with filters and paging; default session list and live feed stay bounded",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/history.ts",
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/history-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-020",
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"'/api/history'\" packages/hub/src/routes/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ESCAPE' packages/hub/src/routes/history.ts packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'discovered_via' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'historyRoutes' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §5; review #2, #18, #22. GET /api/history?q&machine&from&to&status&origin&cursor&limit (default 50, max 200): keyset on (sort_at, id); q matches title, first_prompt, cwd with LIKE and ESCAPE (escape %, _ and the escape char); origin=cli default hides entrypoint sdk-cli unless origin=all. listSessions default (and the dashboard WS initial session snapshot) excludes discovered_via='scan' rows that are not live. Register in server.ts.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"/api/history\" packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-022",
+      "title": "Sessions page has a History tab listing every past session, with filters and a toggle for programmatic runs",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/history.ts",
+        "packages/dashboard/app/pages/sessions/index.vue",
+        "packages/dashboard/app/stores/__tests__/history.test.ts"
+      ],
+      "depends_on": [
+        "T-021",
+        "T-014"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"defineStore('history'\" packages/dashboard/app/stores/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'History' packages/dashboard/app/pages/sessions/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'origin' packages/dashboard/app/stores/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/history.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §5. Store 'history': query state (q, machine, from, to, origin), fetchPage/fetchMore with cursor, loading/empty/error. History tab in sessions/index.vue: filters held in the URL query, debounced search, 'Show programmatic runs' toggle (origin=all), rows reuse ConsoleSessionRow showing title, machine, cwd, last message time, turns. Loading, empty and error-with-retry states.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"history\" packages/dashboard/app/stores",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-023",
+      "title": "Protocol carries a resume request and its result",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/protocol-resume.test.ts"
+      ],
+      "depends_on": [
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"z.literal('hub:bg:resume')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"z.literal('agent:bg:resumed')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-resume.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §3 adapted to Claude Code 2.1.346, where 'claude --resume <id> --bg' continues under the same id and forks only when the session is already running. New hub:bg:resume {requestId, sessionId, fork: boolean, prompt (1..65536), permissionMode?: 'manual'}; new agent:bg:resumed {requestId, sessionId, ok, resultSessionId?, forked, code?: 'live'|'cwd_missing'|'outside_root'|'no_transcript'|'busy'|'failed', error?}. Legacy hub:session:resume stays until T-025. capabilities gains 'resume'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls test dirs for an existing file of this name",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-024",
+      "title": "Agent resumes, continues or forks a past session safely, replacing the 'not yet implemented' stub",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/resume.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/resume.test.ts"
+      ],
+      "depends_on": [
+        "T-023",
+        "T-019"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export async function resumeSession' packages/agent/src/resume.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'fork-session' packages/agent/src/resume.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'Resume not yet implemented' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hub:bg:resume' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/resume.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Review #3, #4, #9, #20, #21. resumeSession(req, deps): liveness = listed in 'claude agents --json --all' with a live pid, or ~/.claude/sessions/*.json naming the id with a live pid, or transcript mtime within 30s; live and not fork -> code 'live' (the dashboard opens it instead). Per-session in-process lock -> 'busy'. Transcript must exist (resolve as in T-019) -> else 'no_transcript'; launch cwd from the transcript must exist and be within the root. Command: claude --resume <uuid> --bg [--fork-session] [--permission-mode manual only when not live] -- <prompt>; reuse sendFollowUp's id/copy parsing; forked when the CLI says it started a copy or --fork-session was passed. daemon: handle hub:bg:resume, reply agent:bg:resumed; the 'Resume not yet implemented' log is gone. Advertise 'resume' capability. Verify on devbox (not in tests) that a dormant/ended session resumes under the same id.",
+      "reuse": {
+        "decision": "compose",
+        "searched": "rg -n \"sendFollowUp|--resume\" packages/agent/src",
+        "candidates": [
+          {
+            "path": "packages/agent/src/agent-view.ts",
+            "verdict": "sendFollowUp already runs --resume <id> --bg and parses the started-a-copy note; compose it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-025",
+      "title": "Hub resume API: checks first, refuses old agents, one resume at a time, times out",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/resume.ts",
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/session-resume.test.ts"
+      ],
+      "depends_on": [
+        "T-023",
+        "T-021"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"'/api/sessions/:id/resume-check'\" packages/hub/src/routes/resume.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'/api/sessions/:id/resume'\" packages/hub/src/routes/resume.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q \"'/api/sessions/:id/resume'\" packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'resumeRoutes' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-resume.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Review #3, #4, #21. GET /api/sessions/:id/resume-check -> {canResume, reason?, live, machineOnline, agentCapable, permissionNote}. POST /api/sessions/:id/resume {fork?: boolean, prompt: string} -> 409 'agent too old' without the 'resume' capability, 409 offline, 409 when a resume for the id is in flight (hub-side lock), {action:'open', sessionId} when live and not fork, else sends hub:bg:resume and waits 30s for agent:bg:resumed -> 200 {sessionId: resultSessionId ?? id, forked} / 409 with code / 504 on timeout. Remove the legacy POST /api/sessions/:id/resume from sessions.ts. Audit each attempt.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"/resume\" packages/hub/src/routes",
+        "candidates": [
+          {
+            "path": "packages/hub/src/routes/sessions.ts",
+            "verdict": "legacy POST /resume inserts a queued row nothing runs; remove it"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-026",
+      "title": "Resume, Continue and Fork buttons on past sessions, with a confirm strip that says permissions will be asked",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/sessions.ts",
+        "packages/dashboard/app/components/console/SessionRow.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/stores/__tests__/sessions.test.ts"
+      ],
+      "depends_on": [
+        "T-025",
+        "T-022",
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'resumeSession' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'resume-check' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'resume'\" packages/dashboard/app/components/console/SessionRow.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'Fork' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/sessions.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "history-design.md §3 UI. Store: resumeCheck(id), resumeSession(id, {fork, prompt}) returning the session to open. SessionRow shows Resume on ended rows (emit 'resume') where Replay used to be. Session page header: Resume (ended), Fork (any), with ConfirmStrip containing a prompt field prefilled 'Continue where you left off.', text that every permission will be asked, and what is not restored (MCP flags, extra dirs). On {action:'open'} or success, navigate to the returned session. Disabled with the reason from resume-check (offline, agent too old, no transcript)."
+    }
+  ]
+}

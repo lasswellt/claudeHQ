@@ -1,8 +1,8 @@
 {
   "lastResearch": {
-    "slug": "dashboard-review-fixes",
+    "slug": "improvement-roadmap",
     "date": "2026-12-13",
-    "topic": "Root causes and fixes for the dashboard review findings, including session page sizing"
+    "topic": "What to improve in claudeHQ: project-centric model, session history and resume, feature gaps, ops and security"
   },
   "lastExecution": {
     "skill": "sprint-plan",

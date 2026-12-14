@@ -410,5 +410,29 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-12-13_dashboard-review-fixes.md"
+  },
+  {
+    "slug": "improvement-roadmap",
+    "title": "Improvement roadmap: projects, session history and resume, and the gaps behind them",
+    "date": "2026-12-13",
+    "tags": [
+      "roadmap",
+      "projects",
+      "history",
+      "resume",
+      "costs",
+      "security",
+      "ops",
+      "competitors",
+      "claude-code"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-13_improvement-roadmap.md"
   }
 ]
