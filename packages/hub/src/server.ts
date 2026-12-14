@@ -13,6 +13,7 @@ import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { projectRoutes } from './routes/projects.js';
+import { historyRoutes } from './routes/history.js';
 import { reviewRoutes } from './routes/review.js';
 import { activityRoutes } from './routes/activity.js';
 import { hookRoutes } from './routes/hooks.js';
@@ -349,6 +350,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
   await projectRoutes(app, db, agentHandler, auditLogger);
   await reviewRoutes(app, dal);
+  await historyRoutes(app, dal);
   await activityRoutes(app, db);
   const attentionNotifications = new NotificationEngine(db, app.log);
   const attentionEngine = createAttentionEngine({

@@ -7,6 +7,33 @@ export interface SessionFilters {
   tag?: string;
   limit?: number;
   offset?: number;
+  /** Include transcript-indexed (discovered_via='scan') rows that are not live. Default false. */
+  includeHistory?: boolean;
+}
+
+export interface HistoryFilters {
+  q?: string;
+  machineId?: string;
+  from?: number;
+  to?: number;
+  status?: string;
+  /** 'cli' (default) hides entrypoint sdk-cli; 'all' shows everything. */
+  origin?: 'cli' | 'all';
+  cursor?: { sortAt: number; id: string };
+  limit: number;
+}
+
+export interface HistoryPage {
+  sessions: SessionRecord[];
+  nextCursor?: { sortAt: number; id: string };
+}
+
+/** Effective keyset sort key: live upserts may leave sort_at NULL. */
+const SORT_EXPR = 'COALESCE(sort_at, last_message_at, last_activity_at, started_at, created_at)';
+
+/** Escapes LIKE wildcards (and the escape char itself) so user text matches literally. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
 }
 
 export interface SessionEventRecord {
@@ -112,9 +139,9 @@ export function createDAL(db: Database.Database) {
   );
   const upsertAgentViewStmt = db.prepare(`
     INSERT INTO sessions (id, machine_id, prompt, cwd, status, claude_session_id, source, kind,
-      display_name, agent_status, attachable, tmux_target, started_at, last_activity_at, created_at)
+      display_name, agent_status, attachable, tmux_target, started_at, last_activity_at, created_at, sort_at)
     VALUES (@id, @machineId, @prompt, @cwd, 'running', @id, 'agent_view', @kind,
-      @displayName, @agentStatus, @attachable, @tmuxTarget, @startedAt, @now, @now)
+      @displayName, @agentStatus, @attachable, @tmuxTarget, @startedAt, @now, @now, @now)
     ON CONFLICT(id) DO UPDATE SET
       machine_id = excluded.machine_id,
       prompt = excluded.prompt,
@@ -141,6 +168,9 @@ export function createDAL(db: Database.Database) {
       END
     WHERE sessions.source = 'agent_view'
   `);
+  const refreshSortAtStmt = db.prepare(
+    "UPDATE sessions SET sort_at = COALESCE(last_message_at, last_activity_at, started_at, created_at) WHERE id = ? AND source = 'agent_view'",
+  );
   const listRunningAgentViewStmt = db.prepare(
     "SELECT id FROM sessions WHERE source = 'agent_view' AND machine_id = ? AND status = 'running'",
   );
@@ -167,6 +197,7 @@ export function createDAL(db: Database.Database) {
       now,
     };
     upsertAgentViewStmt.run(params);
+    refreshSortAtStmt.run(s.sessionId);
     if (!before) return true;
     return (
       before.status !== 'running' ||
@@ -453,6 +484,10 @@ export function createDAL(db: Database.Database) {
         sql += ' AND tags LIKE ?';
         params.push(`%"${filters.tag.replace(/["\\]/g, '\\$&')}"%`);
       }
+      // Indexed history stays out of the default list; live rows (running) always show.
+      if (!filters?.includeHistory) {
+        sql += " AND (discovered_via IS NOT 'scan' OR status = 'running')";
+      }
       sql += ' ORDER BY created_at DESC';
       if (filters?.limit) {
         sql += ' LIMIT ?';
@@ -465,6 +500,52 @@ export function createDAL(db: Database.Database) {
 
       const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
       return rows.map(withPrUrl);
+    },
+
+    listHistory(f: HistoryFilters): HistoryPage {
+      let sql = `SELECT *, ${SORT_EXPR} AS eff_sort FROM sessions WHERE 1=1`;
+      const params: unknown[] = [];
+      if (f.q) {
+        const like = `%${escapeLike(f.q)}%`;
+        sql +=
+          " AND (title LIKE ? ESCAPE '\\' OR first_prompt LIKE ? ESCAPE '\\' OR cwd LIKE ? ESCAPE '\\')";
+        params.push(like, like, like);
+      }
+      if (f.machineId) {
+        sql += ' AND machine_id = ?';
+        params.push(f.machineId);
+      }
+      if (f.status) {
+        sql += ' AND status = ?';
+        params.push(f.status);
+      }
+      if (f.from !== undefined) {
+        sql += ` AND ${SORT_EXPR} >= ?`;
+        params.push(f.from);
+      }
+      if (f.to !== undefined) {
+        sql += ` AND ${SORT_EXPR} <= ?`;
+        params.push(f.to);
+      }
+      if (f.origin !== 'all') {
+        sql += " AND (entrypoint IS NULL OR entrypoint != 'sdk-cli')";
+      }
+      if (f.cursor) {
+        sql += ` AND (${SORT_EXPR} < ? OR (${SORT_EXPR} = ? AND id < ?))`;
+        params.push(f.cursor.sortAt, f.cursor.sortAt, f.cursor.id);
+      }
+      sql += ` ORDER BY ${SORT_EXPR} DESC, id DESC LIMIT ?`;
+      params.push(f.limit + 1);
+      const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
+      const hasMore = rows.length > f.limit;
+      const page = hasMore ? rows.slice(0, f.limit) : rows;
+      const last = page[page.length - 1];
+      return {
+        sessions: page.map(withPrUrl),
+        ...(hasMore && last
+          ? { nextCursor: { sortAt: last.eff_sort as number, id: last.id as string } }
+          : {}),
+      };
     },
 
     updateSession(

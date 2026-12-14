@@ -284,7 +284,7 @@ export class DashboardHandler {
             client.socket.send(JSON.stringify({ type: 'session:updated', session }));
           }
         } else {
-          for (const session of this.dal.listSessions({})) {
+          for (const session of this.dal.listSessions({ includeHistory: false })) {
             client.socket.send(JSON.stringify({ type: 'session:updated', session }));
           }
         }
