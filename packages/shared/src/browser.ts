@@ -125,3 +125,17 @@ export {
   agentContainerStatsMsg,
   agentContainerErrorMsg,
 } from './workforce.js';
+
+export {
+  type ProjectKeyRemote,
+  type ProjectKeyInput,
+  type ProjectSnapshotEntry,
+  type ProjectRecord,
+  type ProjectLocationRecord,
+  normaliseRemoteUrl,
+  projectKeyFor,
+  projectWorktreeSchema,
+  projectSnapshotEntrySchema,
+  projectRecordSchema,
+  projectLocationRecordSchema,
+} from './projects.js';
