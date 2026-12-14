@@ -9,8 +9,7 @@ import TerminalView from '../../components/terminal/TerminalView.vue';
 import TerminalInput from '../../components/terminal/TerminalInput.vue';
 import TerminalKeyBar from '../../components/terminal/TerminalKeyBar.vue';
 import { stopMode } from '../../utils/stopMode';
-import { displayState } from '../../utils/sessionState';
-import SessionEventsTab from '../../components/session/SessionEventsTab.vue';
+import { displayState, isDormant } from '../../utils/sessionState';
 import ApprovalBanner from '../../components/approval/ApprovalBanner.vue';
 import { useApprovalsStore } from '../../stores/approvals';
 import { formatElapsed } from '../../utils/elapsed';
@@ -46,8 +45,8 @@ const openPanel = ref<Panel>(null);
 const resumePrompt = ref('');
 const resuming = ref(false);
 const actionError = ref<string | null>(null);
-// Conversation / terminal / events tab selector (conversation only for Claude agent_view sessions).
-const activeTab = ref<'conversation' | 'terminal' | 'events'>('terminal');
+// Conversation / terminal tab selector (conversation only for Claude agent_view sessions).
+const activeTab = ref<'conversation' | 'terminal'>('terminal');
 let tabChosen = false;
 
 const isCompleted = computed(
@@ -64,6 +63,8 @@ const canAttachFromTerminal = computed(
 
 const isAgentView = computed(() => session.value?.source === 'agent_view');
 const viewOnly = computed(() => isAgentView.value && session.value?.attachable === false);
+const dormant = computed(() => !!session.value && isDormant(session.value));
+const waking = ref(false);
 const hasConversationTab = computed(() => isAgentView.value && session.value?.kind !== 'terminal');
 const conversationRef = ref<InstanceType<typeof ConversationPanel> | null>(null);
 
@@ -105,6 +106,8 @@ function onTerminalFit(size: { cols: number; rows: number }): void {
 
 async function maybeAttach(): Promise<void> {
   if (attached || !isAgentView.value || viewOnly.value || !termSize.value) return;
+  // A dormant session has no live process; attaching restarts it, so only the button does that.
+  if (dormant.value) return;
   attached = true;
   try {
     const res = await sessionsStore.attachSession(
@@ -119,6 +122,26 @@ async function maybeAttach(): Promise<void> {
   } catch (e) {
     attached = false;
     actionError.value = e instanceof Error ? e.message : 'Failed to attach';
+  }
+}
+
+async function wakeAndAttach(): Promise<void> {
+  if (waking.value || !termSize.value) return;
+  waking.value = true;
+  actionError.value = null;
+  try {
+    const res = await sessionsStore.attachSession(
+      sessionId.value,
+      termSize.value,
+      attachMode.value,
+    );
+    attached = true;
+    sharedSize.value = res.sharedSize;
+    attachMode.value = res.mode;
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : 'Failed to wake the session';
+  } finally {
+    waking.value = false;
   }
 }
 
@@ -180,7 +203,7 @@ function sentenceCase(value: string): string {
 const readoutItems = computed<ReadoutItem[]>(() => {
   const s = session.value;
   if (!s) return [];
-  const state = displayState(s);
+  const state = isDormant(s) ? 'dormant' : displayState(s);
   const tone: StatusTone | undefined =
     s.status === 'failed' ? 'fault' : s.status === 'running' ? 'accent' : undefined;
   const start = s.started_at ?? s.created_at;
@@ -339,14 +362,6 @@ async function resumeSession(): Promise<void> {
       </v-chip>
       <v-spacer />
       <div class="d-flex flex-wrap ga-2">
-        <v-btn
-          v-if="isCompleted"
-          variant="tonal"
-          prepend-icon="mdi-replay"
-          :to="`/sessions/${sessionId}/replay`"
-        >
-          Replay
-        </v-btn>
         <v-btn
           v-if="isCompleted"
           color="primary"
@@ -541,10 +556,6 @@ async function resumeSession(): Promise<void> {
             <v-icon start>mdi-console</v-icon>
             Terminal
           </v-tab>
-          <v-tab value="events">
-            <v-icon start>mdi-format-list-bulleted</v-icon>
-            Events
-          </v-tab>
         </v-tabs>
         <v-divider />
         <v-window v-model="activeTab" class="session-window">
@@ -565,6 +576,15 @@ async function resumeSession(): Promise<void> {
             </div>
             <div v-if="isAgentView" class="attach-bar">
               <button
+                v-if="dormant"
+                type="button"
+                class="attach-bar__btn"
+                :disabled="waking || !termSize"
+                @click="wakeAndAttach"
+              >
+                {{ waking ? 'Waking…' : 'Wake and attach' }}
+              </button>
+              <button
                 type="button"
                 class="attach-bar__btn"
                 :aria-pressed="attachMode === 'readonly'"
@@ -584,11 +604,6 @@ async function resumeSession(): Promise<void> {
               <p v-if="fitError" class="continue-form__error" role="alert">{{ fitError }}</p>
             </div>
             <TerminalKeyBar v-if="!viewOnly && attachMode !== 'readonly'" @key="onKeyBar" />
-          </v-window-item>
-          <v-window-item value="events" class="session-item">
-            <div class="events-pane">
-              <SessionEventsTab :session-id="sessionId" />
-            </div>
           </v-window-item>
         </v-window>
       </v-card>
@@ -714,11 +729,6 @@ async function resumeSession(): Promise<void> {
 }
 .terminal-wrapper :deep(.terminal-container) {
   min-height: 0;
-}
-.events-pane {
-  flex: 1 1 0;
-  min-height: 160px;
-  overflow-y: auto;
 }
 .attach-bar,
 .session-item > .terminal-keybar {
@@ -1007,7 +1017,7 @@ async function resumeSession(): Promise<void> {
     grid-column: 2;
     align-self: center;
   }
-  /* All three tabs fit the bar at phone width without their icons. */
+  /* Both tabs fit the bar at phone width without their icons. */
   .session-tabs :deep(.v-tab .v-icon) {
     display: none;
   }

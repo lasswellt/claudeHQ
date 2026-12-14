@@ -15,7 +15,6 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
   open: [id: string];
-  replay: [id: string];
 }>();
 
 const WAITING_LABELS: Record<string, string> = {
@@ -90,14 +89,6 @@ const elapsed = computed<string>(() => {
         <span v-if="elapsed" class="session-row__elapsed">{{ elapsed }}</span>
       </span>
     </a>
-    <a
-      class="session-row__replay"
-      :href="`/sessions/${session.id}/replay`"
-      :aria-label="`Replay ${title}`"
-      @click.prevent="emit('replay', session.id)"
-    >
-      Replay
-    </a>
   </li>
 </template>
 
@@ -144,21 +135,7 @@ const elapsed = computed<string>(() => {
   font-size: 12px;
   opacity: 0.7;
 }
-.session-row__replay {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  align-self: center;
-  padding: 0 12px;
-  color: inherit;
-  font-size: 13px;
-  opacity: 0.8;
-}
-.session-row__main:focus-visible,
-.session-row__replay:focus-visible {
+.session-row__main:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: -2px;
 }
