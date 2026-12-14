@@ -318,13 +318,26 @@ export async function sessionRoutes(
 
   // ── Agent-view (claude --bg) sessions ───────────────────────
 
-  const bgStartBody = z.object({
-    prompt: z.string().min(1).max(65536),
-    cwd: z
+  const absolutePath = (label: string): z.ZodString =>
+    z
       .string()
-      .refine((p) => p.startsWith('/'), { message: 'cwd must be absolute' })
-      .refine((p) => !p.split('/').includes('..'), { message: "cwd must not contain '..'" }),
-  });
+      .refine((p) => p.startsWith('/'), { message: `${label} must be absolute` })
+      .refine((p) => !p.split('/').includes('..'), { message: `${label} must not contain '..'` });
+
+  // Either a free cwd, or projectId + path (a known location of that project).
+  const bgStartBody = z
+    .object({
+      prompt: z.string().min(1).max(65536),
+      cwd: absolutePath('cwd').optional(),
+      projectId: z.string().min(1).optional(),
+      path: absolutePath('path').optional(),
+    })
+    .refine((b) => (b.projectId === undefined) === (b.path === undefined), {
+      message: 'projectId and path go together',
+    })
+    .refine((b) => b.cwd !== undefined || b.path !== undefined, {
+      message: 'cwd or projectId + path is required',
+    });
 
   const bgAttachBody = z.object({
     cols: z.number().int().min(20).max(500).optional(),
@@ -363,6 +376,23 @@ export async function sessionRoutes(
       return reply.code(409).send({ error: 'Agent is not connected' });
     }
 
+    let cwd = parsed.data.cwd;
+    if (parsed.data.projectId !== undefined && parsed.data.path !== undefined) {
+      const loc = db
+        .prepare(
+          `SELECT 1 FROM project_locations
+           WHERE project_id = ? AND machine_id = ? AND path = ? AND missing_since IS NULL`,
+        )
+        .get(parsed.data.projectId, machineId, parsed.data.path);
+      if (!loc) {
+        return reply
+          .code(400)
+          .send({ error: 'path is not a current location of this project on this machine' });
+      }
+      cwd = parsed.data.path;
+    }
+    if (cwd === undefined) return reply.code(400).send({ error: 'cwd is required' });
+
     const requestId = randomUUID();
     type Outcome =
       | { kind: 'started'; sessionId?: string; name?: string }
@@ -396,7 +426,7 @@ export async function sessionRoutes(
       type: 'hub:bg:start',
       requestId,
       prompt: parsed.data.prompt,
-      cwd: parsed.data.cwd,
+      cwd,
     });
     const result: Outcome = sent
       ? await outcome
@@ -409,7 +439,7 @@ export async function sessionRoutes(
       entityType: 'machine',
       entityId: machineId,
       actor: 'dashboard',
-      details: { requestId, cwd: parsed.data.cwd, outcome: result.kind },
+      details: { requestId, cwd, projectId: parsed.data.projectId, outcome: result.kind },
     });
 
     if (result.kind === 'started') {
