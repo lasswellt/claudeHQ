@@ -54,6 +54,8 @@ export interface ResolvedFeatures {
   github: boolean;
   jobs: boolean;
   scheduler: boolean;
+  costs: boolean;
+  queue: boolean;
 }
 
 /**
@@ -63,7 +65,12 @@ export interface ResolvedFeatures {
 export function resolveFeatures(
   config: Pick<
     HubConfig,
-    'featuresContainers' | 'featuresGithub' | 'featuresJobs' | 'featuresScheduler'
+    | 'featuresContainers'
+    | 'featuresGithub'
+    | 'featuresJobs'
+    | 'featuresScheduler'
+    | 'featuresCosts'
+    | 'featuresQueue'
   >,
 ): ResolvedFeatures {
   return {
@@ -71,6 +78,8 @@ export function resolveFeatures(
     github: config.featuresGithub,
     jobs: config.featuresJobs && config.featuresGithub,
     scheduler: config.featuresScheduler,
+    costs: config.featuresCosts,
+    queue: config.featuresQueue,
   };
 }
 
@@ -368,7 +377,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     stopAttentionSweeper();
     stopBackupSchedule?.();
   });
-  await queueRoutes(app, dal, auditLogger);
+  if (features.queue) await queueRoutes(app, dal, auditLogger);
   await approvalRoutes(app, db, auditLogger, broadcastToDashboard);
   await notificationRoutes(app, db);
   await templateRoutes(app, db);
@@ -381,7 +390,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     if (features.jobs) await jobRoutes(app, db, agentHandler, githubClient);
     await githubRoutes(app, db, githubClient, broadcastToDashboard);
   }
-  await costRoutes(app, db);
+  if (features.costs) await costRoutes(app, db);
   if (features.scheduler) await scheduledTaskRoutes(app, db);
   if (orchestrator) await agentRoutes(app, orchestrator);
   await auditLogRoutes(app, auditLogger);

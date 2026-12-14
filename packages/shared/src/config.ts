@@ -44,6 +44,9 @@ export const hubConfigSchema = z.object({
   featuresGithub: z.boolean().default(true),
   featuresJobs: z.boolean().default(true),
   featuresScheduler: z.boolean().default(true),
+  // Nothing feeds costs or queue data yet, so they stay off until opted in.
+  featuresCosts: z.boolean().default(false),
+  featuresQueue: z.boolean().default(false),
 });
 export type HubConfig = z.infer<typeof hubConfigSchema>;
 

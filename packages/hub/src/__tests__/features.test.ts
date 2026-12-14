@@ -10,13 +10,15 @@ describe('feature flag config', () => {
     vi.unstubAllEnvs();
   });
 
-  it('defaults all features to true', () => {
+  it('defaults all features on except costs and queue', () => {
     const cfg = loadConfig(hubConfigSchema, undefined, 'CHQ_HUB_');
     expect(resolveFeatures(cfg)).toEqual({
       containers: true,
       github: true,
       jobs: true,
       scheduler: true,
+      costs: false,
+      queue: false,
     });
   });
 
@@ -60,9 +62,26 @@ describe('server feature gating', () => {
     const app = await build({ featuresContainers: false });
     const features = await app.inject({ method: 'GET', url: '/api/features' });
     expect(features.statusCode).toBe(200);
-    expect(features.json()).toEqual({ containers: false, github: true, jobs: true, scheduler: true });
+    expect(features.json()).toEqual({
+      containers: false,
+      github: true,
+      jobs: true,
+      scheduler: true,
+      costs: false,
+      queue: false,
+    });
     const agents = await app.inject({ method: 'GET', url: '/api/agents' });
     expect(agents.statusCode).toBe(404);
     await app.close();
+  });
+
+  it('costs and queue off by default: routes 404; on: routes registered', async () => {
+    const off = await build({});
+    expect((await off.inject({ method: 'GET', url: '/api/costs/summary' })).statusCode).toBe(404);
+    await off.close();
+    rmSync(dir, { recursive: true, force: true });
+    const on = await build({ featuresCosts: true });
+    expect((await on.inject({ method: 'GET', url: '/api/costs/summary' })).statusCode).toBe(200);
+    await on.close();
   });
 });
