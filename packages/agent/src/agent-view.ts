@@ -46,7 +46,12 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_BUFFER = 4 * 1024 * 1024;
 const ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 
-function run(
+/**
+ * Runs the claude CLI (execFile, no shell) with a timeout and the scrubbed child env.
+ * @returns stdout
+ * @throws AgentViewError on non-zero exit or timeout
+ */
+export function runClaudeCli(
   binary: string,
   args: string[],
   opts: { cwd?: string; timeoutMs?: number },
@@ -93,7 +98,7 @@ export async function listAgentSessions(
   } = {},
 ): Promise<AgentViewSession[]> {
   const args = ['agents', '--json', ...(opts.all ? ['--all'] : []), ...(opts.cwd ? ['--cwd', opts.cwd] : [])];
-  const stdout = await run(opts.claudeBinary ?? 'claude', args, { timeoutMs: opts.timeoutMs });
+  const stdout = await runClaudeCli(opts.claudeBinary ?? 'claude', args, { timeoutMs: opts.timeoutMs });
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout);
@@ -129,9 +134,8 @@ export async function startBackgroundSession(
   const { prompt, cwd } = startSchema.parse(opts);
   const claudeBinary = opts.claudeBinary ?? 'claude';
   const before = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => null);
-  const stdout = await run(claudeBinary, ['--bg', ...(opts.extraArgs ?? []), '--', prompt], { cwd });
-  // `claude --bg` prints `backgrounded · <short id>` (first 8 hex chars of the session id).
-  const shortId = stdout.match(/backgrounded\s+\S+\s+([0-9a-f]{8})\b/i)?.[1]?.toLowerCase();
+  const stdout = await runClaudeCli(claudeBinary, ['--bg', ...(opts.extraArgs ?? []), '--', prompt], { cwd });
+  const shortId = parseBackgroundedShortId(stdout);
   const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);
   if (shortId) {
     const byShort = after.filter((s) => s.sessionId.toLowerCase().startsWith(shortId));
@@ -142,6 +146,16 @@ export async function startBackgroundSession(
   const fresh = after.filter((s) => !known.has(s.sessionId));
   if (fresh.length !== 1) return {};
   return { sessionId: fresh[0]!.sessionId, name: fresh[0]!.name };
+}
+
+/** `claude --bg` prints `backgrounded · <short id>` (first 8 hex chars of the session id). */
+export function parseBackgroundedShortId(stdout: string): string | undefined {
+  return stdout.match(/backgrounded\s+\S+\s+([0-9a-f]{8})\b/i)?.[1]?.toLowerCase();
+}
+
+/** Short id from `note: ... started a copy ... as <short id>.` (`--resume` forked instead of continuing). */
+export function parseStartedCopyShortId(stdout: string): string | undefined {
+  return stdout.match(/started a copy[^\n]*?\bas ([0-9a-f]{8})\b/i)?.[1]?.toLowerCase();
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -187,7 +201,7 @@ export function agentDisplayStatus(s: AgentViewSession): string {
  */
 export async function stopAgentSession(id: string, opts: BaseOpts & { timeoutMs?: number } = {}): Promise<void> {
   if (!ID_PATTERN.test(id)) throw new AgentViewError('invalid session id');
-  await run(opts.claudeBinary ?? 'claude', ['stop', cliSessionRef(id)], { timeoutMs: opts.timeoutMs });
+  await runClaudeCli(opts.claudeBinary ?? 'claude', ['stop', cliSessionRef(id)], { timeoutMs: opts.timeoutMs });
 }
 
 const MAX_FOLLOW_UP_BYTES = 64 * 1024;
@@ -216,13 +230,12 @@ export async function sendFollowUp(
   if (text.length === 0) throw new AgentViewError('empty follow-up text');
   if (Buffer.byteLength(text, 'utf8') > MAX_FOLLOW_UP_BYTES) throw new AgentViewError('follow-up text exceeds 64 KiB');
   const claudeBinary = opts.claudeBinary ?? 'claude';
-  const stdout = await run(claudeBinary, ['--resume', sessionId, '--bg', '--', text], {
+  const stdout = await runClaudeCli(claudeBinary, ['--resume', sessionId, '--bg', '--', text], {
     cwd: opts.cwd,
     timeoutMs: opts.timeoutMs,
   });
-  const note = stdout.match(/started a copy[^\n]*?\bas ([0-9a-f]{8})\b/i);
-  if (!note) return {};
-  const shortId = note[1]!.toLowerCase();
+  const shortId = parseStartedCopyShortId(stdout);
+  if (!shortId) return {};
   const all = await listAgentSessions({ claudeBinary, all: true, cwd: opts.cwd }).catch(() => []);
   const match = all.filter((s) => s.sessionId.toLowerCase().startsWith(shortId));
   if (match.length !== 1) throw new AgentViewError(`follow-up forked a copy (${shortId}) but its id could not be resolved`);

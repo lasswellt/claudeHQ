@@ -30,6 +30,7 @@ import {
 } from './tmux.js';
 import { planTmuxAttach, fitOwnClient, reconcileSharedSize, type FitDeps, checkPaneRoot, readTmuxPanePath, PaneRootCache } from './tmux-attach.js';
 import { rehostSession, defaultRehostDeps } from './rehost.js';
+import { resumeSession, defaultResumeDeps } from './resume.js';
 import { readTranscript, readTranscriptLaunchCwd, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
 import { ProjectSync } from './project-sync.js';
@@ -455,7 +456,11 @@ export class Daemon {
         this.handleSessionInput(msg.sessionId, msg.input);
         break;
       case 'hub:session:resume':
-        log.info({ sessionId: msg.sessionId }, 'Resume not yet implemented');
+        // Superseded by hub:bg:resume (which carries a requestId and gets a reply).
+        log.warn({ sessionId: msg.sessionId }, 'Ignoring legacy hub:session:resume; the hub must send hub:bg:resume');
+        break;
+      case 'hub:bg:resume':
+        void this.handleBgResume(msg);
         break;
       case 'hub:queue:add':
       case 'hub:queue:remove':
@@ -1140,6 +1145,24 @@ export class Daemon {
     } catch (err) {
       log.warn({ sessionId, err }, 'Transcript read failed');
       send({ ok: false, error: (err instanceof Error ? err.message : 'transcript failed').slice(0, 500) });
+    }
+  }
+
+  private async handleBgResume(msg: Extract<HubToAgentMessage, { type: 'hub:bg:resume' }>): Promise<void> {
+    const res = await resumeSession(
+      { sessionId: msg.sessionId, fork: msg.fork, prompt: msg.prompt, permissionMode: msg.permissionMode },
+      defaultResumeDeps({ projectRoot: this.config.defaultCwd, claudeBinary: this.config.claudeBinary }),
+    );
+    if (res.ok) {
+      log.info({ sessionId: msg.sessionId, resultSessionId: res.resultSessionId, forked: res.forked }, 'Session resumed');
+      void this.syncBgSessions();
+    } else {
+      log.warn({ sessionId: msg.sessionId, code: res.code, err: res.error }, 'Session resume refused or failed');
+    }
+    try {
+      this.wsClient.send({ type: 'agent:bg:resumed', requestId: msg.requestId, sessionId: msg.sessionId, ...res });
+    } catch (err) {
+      log.error({ sessionId: msg.sessionId, err }, 'Resume reply failed to send');
     }
   }
 

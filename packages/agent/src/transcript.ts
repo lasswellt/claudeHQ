@@ -26,7 +26,8 @@ function defaultClaudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
-async function findTranscriptFile(claudeDir: string, sessionId: string): Promise<string | null> {
+/** Path of the `<sessionId>.jsonl` transcript under `<claudeDir>/projects`, or null when none exists. */
+export async function findTranscriptFile(claudeDir: string, sessionId: string): Promise<string | null> {
   const projectsDir = path.join(claudeDir, 'projects');
   let entries: string[];
   try {

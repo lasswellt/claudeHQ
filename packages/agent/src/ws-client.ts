@@ -34,7 +34,7 @@ export function buildRegisterMessage(
     version: opts.version,
     maxSessions: opts.maxSessions,
     os: opts.os,
-    capabilities: ['projects', 'history'],
+    capabilities: ['projects', 'history', 'resume'],
     ...(opts.projectRoots && opts.projectRoots.length > 0 ? { projectRoots: opts.projectRoots } : {}),
     // An ssh host the protocol would reject (odd hostname characters) is left out, so registration still succeeds.
     ...(opts.sshHost && SSH_HOST_PATTERN.test(opts.sshHost) ? { sshHost: opts.sshHost } : {}),
