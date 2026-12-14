@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readTranscript } from '../transcript.js';
+import { readTranscript, readTranscriptLaunchCwd } from '../transcript.js';
 
 const ID = 'babd7721-4829-4908-a473-477d40bfd81f';
 let dir: string;
@@ -109,5 +109,36 @@ describe('readTranscript', () => {
   it('throws when the transcript is missing', async () => {
     await mkdir(path.join(dir, 'projects', 'p'), { recursive: true });
     await expect(readTranscript(ID, { claudeDir: dir })).rejects.toThrow('transcript not found');
+  });
+});
+
+describe('readTranscriptLaunchCwd', () => {
+  it('returns the first cwd recorded in the transcript, listed or not', async () => {
+    await writeLines([{ type: 'summary' }, user('hi', { cwd: '/work/a' }), user('later', { cwd: '/work/b' })]);
+    expect(await readTranscriptLaunchCwd(ID, { claudeDir: dir })).toBe('/work/a');
+  });
+
+  it('returns null when the transcript is missing or records no cwd', async () => {
+    expect(await readTranscriptLaunchCwd(ID, { claudeDir: dir })).toBeNull();
+    await writeLines([user('hi')]);
+    expect(await readTranscriptLaunchCwd(ID, { claudeDir: dir })).toBeNull();
+  });
+
+  it('rejects an invalid id', async () => {
+    await expect(readTranscriptLaunchCwd('../etc/passwd', { claudeDir: dir })).rejects.toThrow('invalid session id');
+  });
+
+  it('honours CLAUDE_CONFIG_DIR when no claudeDir is given', async () => {
+    await writeLines([user('hi', { cwd: '/work/env' })]);
+    const prev = process.env.CLAUDE_CONFIG_DIR;
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    try {
+      expect(await readTranscriptLaunchCwd(ID)).toBe('/work/env');
+      const { messages } = await readTranscript(ID);
+      expect(messages.map((m) => m.text)).toEqual(['hi']);
+    } finally {
+      if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = prev;
+    }
   });
 });

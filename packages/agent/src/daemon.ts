@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo } from '@chq/shared';
+import { type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo, type HistorySummary } from '@chq/shared';
 import { PtyPool } from './pty-pool.js';
 import { AttachPool, isWithinRoot, type AttachOptions, type DetachReason } from './attach-pool.js';
 import {
@@ -30,9 +30,10 @@ import {
 } from './tmux.js';
 import { planTmuxAttach, fitOwnClient, reconcileSharedSize, type FitDeps, checkPaneRoot, readTmuxPanePath, PaneRootCache } from './tmux-attach.js';
 import { rehostSession, defaultRehostDeps } from './rehost.js';
-import { readTranscript, type TranscriptMessage } from './transcript.js';
+import { readTranscript, readTranscriptLaunchCwd, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
 import { ProjectSync } from './project-sync.js';
+import { HistoryScanner } from './history-scanner.js';
 import { readStartFacts, readEndDiff } from './session-facts.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -128,12 +129,40 @@ export function resolveAttachState(
   };
 }
 
+const HISTORY_INTERVAL_MS = 60_000;
+const HISTORY_BATCH_MAX = 200;
+const HISTORY_BATCH_BYTES = 480 * 1024; // under the 512 KiB message ceiling, leaving room for the envelope
+
+/** Splits summaries into batches of <=200 entries and <~480 KiB of JSON. */
+export function batchHistory(summaries: HistorySummary[]): HistorySummary[][] {
+  const batches: HistorySummary[][] = [];
+  let cur: HistorySummary[] = [];
+  let bytes = 0;
+  for (const s of summaries) {
+    const size = Buffer.byteLength(JSON.stringify(s)) + 1;
+    if (cur.length > 0 && (cur.length >= HISTORY_BATCH_MAX || bytes + size > HISTORY_BATCH_BYTES)) {
+      batches.push(cur);
+      cur = [];
+      bytes = 0;
+    }
+    cur.push(s);
+    bytes += size;
+  }
+  if (cur.length > 0) batches.push(cur);
+  return batches;
+}
+
 export class Daemon {
   private readonly config: AgentConfig;
   private readonly pool: PtyPool;
   private readonly containerPool: ContainerPool;
   private readonly wsClient: WsClient;
   private readonly projectSync: ProjectSync;
+  private readonly historyScanner = new HistoryScanner();
+  private historyTimer: ReturnType<typeof setInterval> | null = null;
+  private historyRunning = false;
+  /** True until a full inventory has been delivered; set again on every (re)connect and on a failed send. */
+  private historyNeedFull = true;
   private readonly recorders = new Map<string, Recorder>();
   private readonly sessionMeta = new Map<string, { prompt: string; cwd: string }>();
   /** HEAD sha at session start, keyed by session id (hub-launched and agent-view), for the end-of-session diff. */
@@ -367,9 +396,11 @@ export class Daemon {
       if (state === 'connected') {
         this.startBgSync();
         void this.projectSync.start();
+        this.startHistorySync();
       } else {
         this.stopBgSync();
         this.projectSync.stop();
+        this.stopHistorySync();
       }
     });
 
@@ -385,6 +416,7 @@ export class Daemon {
 
       this.stopBgSync();
       this.projectSync.stop();
+      this.stopHistorySync();
       this.bgReplier.dispose();
       this.attachPool.disposeAll();
       await this.pool.killAll();
@@ -1035,6 +1067,60 @@ export class Daemon {
     }
   }
 
+  private startHistorySync(): void {
+    this.stopHistorySync();
+    this.historyNeedFull = true;
+    void this.historyTick();
+    this.historyTimer = setInterval(() => void this.historyTick(), HISTORY_INTERVAL_MS);
+  }
+
+  private stopHistorySync(): void {
+    if (this.historyTimer) clearInterval(this.historyTimer);
+    this.historyTimer = null;
+  }
+
+  /** Full inventory first (and again after any failed send), then only changed summaries. */
+  private async historyTick(): Promise<void> {
+    if (this.historyRunning) return;
+    this.historyRunning = true;
+    try {
+      const changed = await this.historyScanner.scan();
+      const full = this.historyNeedFull;
+      const summaries = full ? this.historyScanner.fullInventory() : changed;
+      if (!full && summaries.length === 0) return;
+      // The scanner cache already counts these as seen, so a failed send must force a full resend.
+      if (!this.sendHistoryBatches(summaries, full)) this.historyNeedFull = true;
+      else if (full) this.historyNeedFull = false;
+    } catch (err) {
+      this.historyNeedFull = true;
+      log.warn({ err }, 'History scan failed');
+    } finally {
+      this.historyRunning = false;
+    }
+  }
+
+  /** @returns false when any batch could not be sent */
+  private sendHistoryBatches(summaries: HistorySummary[], full: boolean): boolean {
+    const batches = batchHistory(summaries);
+    if (batches.length === 0) batches.push([]); // an empty full inventory still tells the hub to prune
+    for (const [i, sessions] of batches.entries()) {
+      if (this.wsClient.state !== 'connected') return false;
+      try {
+        this.wsClient.send({
+          type: 'agent:history:index',
+          machineId: this.config.machineId,
+          at: Date.now(),
+          full: full && i === 0,
+          sessions,
+        });
+      } catch (err) {
+        log.warn({ err }, 'History batch failed to send');
+        return false;
+      }
+    }
+    return true;
+  }
+
   private async handleTranscript(requestId: string, sessionId: string, limit: number): Promise<void> {
     const send = (r: { ok: boolean; messages?: TranscriptMessage[]; truncated?: boolean; error?: string }): void => {
       try {
@@ -1044,11 +1130,11 @@ export class Daemon {
       }
     };
     try {
-      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
-      const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+      // Resolved from the transcript itself so sessions that ended (no longer listed) still read.
+      const launchCwd = await readTranscriptLaunchCwd(sessionId);
       const root = this.config.defaultCwd;
-      if (!target) throw new Error('session not found');
-      if (!root || !isWithinRoot(root, target.cwd)) throw new Error('session cwd is outside the allowed project root');
+      if (!launchCwd) throw new Error('transcript not found');
+      if (!root || !isWithinRoot(root, launchCwd)) throw new Error('session cwd is outside the allowed project root');
       const res = await readTranscript(sessionId, { limit });
       send({ ok: true, messages: res.messages, truncated: res.truncated });
     } catch (err) {

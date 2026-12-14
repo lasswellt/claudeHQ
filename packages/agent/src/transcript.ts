@@ -22,6 +22,10 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+function defaultClaudeDir(): string {
+  return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+}
+
 async function findTranscriptFile(claudeDir: string, sessionId: string): Promise<string | null> {
   const projectsDir = path.join(claudeDir, 'projects');
   let entries: string[];
@@ -94,7 +98,7 @@ function mapEntry(entry: unknown): TranscriptMessage[] {
 /**
  * Reads the tail of a Claude Code session transcript and maps it to chat messages.
  * @param sessionId - session UUID
- * @param opts - claudeDir (default ~/.claude), limit (default 100, max 500), maxBytes (default 2 MiB)
+ * @param opts - claudeDir (default $CLAUDE_CONFIG_DIR or ~/.claude), limit (default 100, max 500), maxBytes (default 2 MiB)
  * @returns the last `limit` messages and whether the file was larger than maxBytes
  * @throws Error on an invalid id or when no transcript file exists
  */
@@ -103,7 +107,7 @@ export async function readTranscript(
   opts: ReadTranscriptOptions = {},
 ): Promise<{ messages: TranscriptMessage[]; truncated: boolean }> {
   if (!UUID_RE.test(sessionId)) throw new Error('invalid session id');
-  const claudeDir = opts.claudeDir ?? path.join(os.homedir(), '.claude');
+  const claudeDir = opts.claudeDir ?? defaultClaudeDir();
   const limit = Math.min(Math.max(Math.floor(opts.limit ?? 100), 1), 500);
   const maxBytes = Math.max(Math.floor(opts.maxBytes ?? DEFAULT_MAX_BYTES), 1);
 
@@ -143,4 +147,43 @@ export async function readTranscript(
     messages.push(...mapEntry(entry));
   }
   return { messages: messages.slice(-limit), truncated };
+}
+
+const LAUNCH_CWD_SCAN_BYTES = 256 * 1024;
+
+/**
+ * Finds the directory a session was launched in, from the first `cwd` field in its transcript.
+ * Works for sessions that have ended and are no longer listed by the CLI.
+ * @param sessionId - session UUID
+ * @param opts - claudeDir (default $CLAUDE_CONFIG_DIR or ~/.claude)
+ * @returns the launch cwd, or null when there is no transcript or it records no cwd
+ * @throws Error on an invalid id
+ */
+export async function readTranscriptLaunchCwd(
+  sessionId: string,
+  opts: Pick<ReadTranscriptOptions, 'claudeDir'> = {},
+): Promise<string | null> {
+  if (!UUID_RE.test(sessionId)) throw new Error('invalid session id');
+  const file = await findTranscriptFile(opts.claudeDir ?? defaultClaudeDir(), sessionId);
+  if (!file) return null;
+  const handle = await open(file, 'r');
+  let head: string;
+  try {
+    const buf = Buffer.alloc(LAUNCH_CWD_SCAN_BYTES);
+    const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
+    head = buf.subarray(0, bytesRead).toString('utf8');
+  } finally {
+    await handle.close();
+  }
+  for (const line of head.split('\n')) {
+    if (line.trim().length === 0) continue;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (isRecord(entry) && typeof entry.cwd === 'string' && entry.cwd.length > 0) return entry.cwd;
+  }
+  return null;
 }
