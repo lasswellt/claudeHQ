@@ -22,6 +22,7 @@ import {
   agentContainerStatsMsg,
   agentContainerErrorMsg,
 } from './workforce.js';
+import { projectSnapshotEntrySchema } from './projects.js';
 
 // ── Shared chunk type ───────────────────────────────────────────
 export const outputChunkSchema = z.object({
@@ -41,6 +42,10 @@ export const agentRegisterSchema = z.object({
   maxSessions: z.number(),
   os: z.string(),
   sshHost: z.string().max(128).regex(/^[A-Za-z0-9._@-]+$/).optional(),
+  /** Feature flags the agent supports; absent on old agents. */
+  capabilities: z.array(z.string().max(64)).max(64).optional(),
+  /** Folders the agent scans for projects; absent on old agents. */
+  projectRoots: z.array(z.string().max(1024)).max(50).optional(),
 });
 
 export const agentHeartbeatSchema = z.object({
@@ -204,6 +209,8 @@ export const agentViewSessionSchema = z.object({
   // Claude's own agent-view state string (done/blocked/failed/working/...); unknown values must not fail parsing.
   state: z.string().optional(),
   waitingFor: z.string().nullable().optional(),
+  // A bad project key must never drop the whole agent:bgsessions batch.
+  projectKey: z.string().max(512).optional().catch(undefined),
   tmux: z
     .object({
       socket: z.enum(['chq', 'default']),
@@ -221,6 +228,26 @@ export const agentBgSessionsSchema = z.object({
   at: z.number(),
 });
 export type AgentBgSessionsMessage = z.infer<typeof agentBgSessionsSchema>;
+
+export const agentProjectsSchema = z.object({
+  type: z.literal('agent:projects'),
+  machineId: z.string(),
+  at: z.number(),
+  projects: z.array(projectSnapshotEntrySchema).max(500),
+});
+export type AgentProjectsMessage = z.infer<typeof agentProjectsSchema>;
+
+export const hubProjectsRefreshSchema = z.object({
+  type: z.literal('hub:projects:refresh'),
+  requestId: z.string().optional(),
+});
+export type HubProjectsRefreshMessage = z.infer<typeof hubProjectsRefreshSchema>;
+
+export const projectsUpdatedSchema = z.object({
+  type: z.literal('projects:updated'),
+  machineId: z.string(),
+});
+export type ProjectsUpdatedMessage = z.infer<typeof projectsUpdatedSchema>;
 
 export const agentBgStartedSchema = z.object({
   type: z.literal('agent:bg:started'),
@@ -456,6 +483,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentSessionTranscriptSchema,
   agentSessionRehostedSchema,
   agentSessionFactsSchema,
+  agentProjectsSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 
@@ -533,6 +561,7 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubSessionResizeSchema,
   hubSessionFitSchema,
   hubSessionFlowSchema,
+  hubProjectsRefreshSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;
 
@@ -603,6 +632,7 @@ export const hubToDashboardSchema = z.discriminatedUnion('type', [
   // Attention inbox
   attentionUpsertedSchema,
   attentionResolvedSchema,
+  projectsUpdatedSchema,
 ]);
 export type HubToDashboardMessage = z.infer<typeof hubToDashboardSchema>;
 
