@@ -2,6 +2,9 @@
 import { ref, computed, watch } from 'vue';
 import { useSessionsStore } from '../../stores/sessions';
 import { useMachinesStore } from '../../stores/machines';
+import { useProjectsStore } from '../../stores/projects';
+import { machineOptions, checkoutOptions } from '../../utils/projectChoices';
+import ProjectPicker from '../project/ProjectPicker.vue';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -15,33 +18,82 @@ const emit = defineEmits<{
 
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
+const projectsStore = useProjectsStore();
 
+const projectId = ref<string | null>(null);
 const newMachine = ref<string | null>(props.machineId ?? null);
+const checkoutPath = ref<string | null>(null);
+const otherFolder = ref(false);
 const newCwd = ref('');
 const newPrompt = ref('');
 const starting = ref(false);
 const startError = ref<string | null>(null);
 const showPendingSnack = ref(false);
 
-// Preselect the machine whenever the dialog opens or the preselection changes.
+const onlineIds = computed(() => machinesStore.onlineMachines.map((m) => m.id));
+const project = computed(() => projectsStore.projects.find((p) => p.id === projectId.value) ?? null);
+const machineChoices = computed(() => (project.value ? machineOptions(project.value, onlineIds.value) : []));
+const checkouts = computed(() =>
+  project.value && newMachine.value ? checkoutOptions(project.value, newMachine.value) : [],
+);
+const machineItems = computed(() =>
+  machineChoices.value.map((o) => ({
+    title: machinesStore.machineById.get(o.machineId)?.display_name ?? o.machineId,
+    value: o.machineId,
+    props: o.online ? {} : { disabled: true, subtitle: 'Offline' },
+  })),
+);
+const otherMachineItems = computed(() =>
+  machinesStore.onlineMachines.map((m) => ({ title: m.display_name ?? m.id, value: m.id })),
+);
+
+function reset(): void {
+  startError.value = null;
+  projectId.value = null;
+  checkoutPath.value = null;
+  otherFolder.value = false;
+  newCwd.value = '';
+  newMachine.value = props.machineId ?? null;
+}
+
+// Refresh the project list whenever the dialog opens; preselect the machine if given.
 watch(
   () => [props.modelValue, props.machineId] as const,
   ([open, id]) => {
     if (open) {
-      startError.value = null;
+      reset();
       if (id) newMachine.value = id;
+      void projectsStore.fetchProjects();
+      void projectsStore.refresh();
     }
   },
+  { immediate: true },
 );
+
+// Choosing a project preselects its only online machine and its main checkout.
+watch(projectId, () => {
+  checkoutPath.value = null;
+  const choices = machineChoices.value;
+  const keep = choices.find((o) => o.machineId === newMachine.value && o.online);
+  newMachine.value = keep?.machineId ?? choices.find((o) => o.preselected)?.machineId ?? null;
+});
+watch([project, newMachine], () => {
+  checkoutPath.value = checkouts.value[0]?.path ?? null;
+});
 
 const cwdRule = (v: string): boolean | string =>
   v.startsWith('/') || 'Must be an absolute path (start with /)';
-const canStart = computed(
-  () => !!newMachine.value && newCwd.value.startsWith('/') && newPrompt.value.trim().length > 0,
-);
-const machineItems = computed(() =>
-  machinesStore.onlineMachines.map((m) => ({ title: m.display_name ?? m.id, value: m.id })),
-);
+const projectPath = computed(() => {
+  if (!project.value || !newMachine.value) return null;
+  if (checkoutPath.value) return checkoutPath.value;
+  return (
+    project.value.locations.find((l) => l.machineId === newMachine.value && !l.missing)?.path ?? null
+  );
+});
+const canStart = computed(() => {
+  if (!newMachine.value || newPrompt.value.trim().length === 0) return false;
+  return otherFolder.value ? newCwd.value.startsWith('/') : !!projectId.value && !!projectPath.value;
+});
 
 async function startSession(): Promise<void> {
   if (!newMachine.value || !canStart.value) return;
@@ -50,7 +102,9 @@ async function startSession(): Promise<void> {
   try {
     const result = await sessionsStore.startBgSession(newMachine.value, {
       prompt: newPrompt.value.trim(),
-      cwd: newCwd.value,
+      ...(otherFolder.value
+        ? { cwd: newCwd.value }
+        : { projectId: projectId.value!, path: projectPath.value! }),
     });
     emit('update:modelValue', false);
     newPrompt.value = '';
@@ -77,21 +131,44 @@ async function startSession(): Promise<void> {
         <v-alert v-if="machineItems.length === 0" type="warning" variant="tonal" class="mb-3">
           No machines are online.
         </v-alert>
-        <v-select
-          v-model="newMachine"
-          :items="machineItems"
-          label="Machine"
-          variant="outlined"
-          density="compact"
-        />
-        <v-text-field
-          v-model="newCwd"
-          label="Working directory"
-          placeholder="/home/user/project"
-          :rules="[cwdRule]"
-          variant="outlined"
-          density="compact"
-        />
+        <template v-if="!otherFolder">
+          <ProjectPicker v-model="projectId" :online-machine-ids="onlineIds" />
+          <v-select
+            v-if="project && machineItems.length > 1"
+            v-model="newMachine"
+            :items="machineItems"
+            label="Machine"
+            variant="outlined"
+            density="compact"
+            class="mt-3"
+          />
+          <v-select
+            v-if="checkouts.length > 1"
+            v-model="checkoutPath"
+            :items="checkouts.map((c) => ({ title: c.branch ? `${c.path} (${c.branch})` : c.path, value: c.path }))"
+            label="Checkout"
+            variant="outlined"
+            density="compact"
+          />
+          <v-btn variant="text" size="small" class="mb-2" @click="otherFolder = true">Other folder...</v-btn>
+        </template>
+        <template v-else>
+          <v-select
+            v-model="newMachine"
+            :items="otherMachineItems"
+            label="Machine"
+            variant="outlined"
+            density="compact"
+          />
+          <v-text-field
+            v-model="newCwd"
+            label="Working directory (absolute path)"
+            :rules="[cwdRule]"
+            variant="outlined"
+            density="compact"
+          />
+          <v-btn variant="text" size="small" class="mb-2" @click="otherFolder = false">Pick a project instead</v-btn>
+        </template>
         <v-textarea v-model="newPrompt" label="Prompt" rows="4" variant="outlined" />
       </v-card-text>
       <v-card-actions>

@@ -148,7 +148,7 @@ export const useSessionsStore = defineStore('sessions', () => {
 
   async function startBgSession(
     machineId: string,
-    opts: { prompt: string; cwd: string },
+    opts: { prompt: string } & ({ cwd: string } | { projectId: string; path: string }),
   ): Promise<BgSessionResult> {
     const res = await postAction(
       `/api/machines/${encodeURIComponent(machineId)}/bg-sessions`,
