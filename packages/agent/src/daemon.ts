@@ -32,6 +32,7 @@ import { planTmuxAttach, fitOwnClient, reconcileSharedSize, type FitDeps, checkP
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
+import { ProjectSync } from './project-sync.js';
 import { readStartFacts, readEndDiff } from './session-facts.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -132,6 +133,7 @@ export class Daemon {
   private readonly pool: PtyPool;
   private readonly containerPool: ContainerPool;
   private readonly wsClient: WsClient;
+  private readonly projectSync: ProjectSync;
   private readonly recorders = new Map<string, Recorder>();
   private readonly sessionMeta = new Map<string, { prompt: string; cwd: string }>();
   /** HEAD sha at session start, keyed by session id (hub-launched and agent-view), for the end-of-session diff. */
@@ -179,7 +181,14 @@ export class Daemon {
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
       sshHost: config.sshHost ?? os.hostname(),
+      projectRoots: config.defaultCwd ? [config.defaultCwd] : [],
       onMessage: (msg) => this.handleHubMessage(msg),
+    });
+    this.projectSync = new ProjectSync({
+      machineId: config.machineId,
+      roots: config.defaultCwd ? [config.defaultCwd] : [],
+      send: (msg) => this.wsClient.send(msg),
+      log,
     });
   }
 
@@ -355,8 +364,13 @@ export class Daemon {
 
     this.wsClient.on('stateChange', (state: string) => {
       log.info({ state }, 'WebSocket connection state changed');
-      if (state === 'connected') this.startBgSync();
-      else this.stopBgSync();
+      if (state === 'connected') {
+        this.startBgSync();
+        void this.projectSync.start();
+      } else {
+        this.stopBgSync();
+        this.projectSync.stop();
+      }
     });
 
     // Connect to Hub
@@ -370,6 +384,7 @@ export class Daemon {
       log.info('Shutting down...');
 
       this.stopBgSync();
+      this.projectSync.stop();
       this.bgReplier.dispose();
       this.attachPool.disposeAll();
       await this.pool.killAll();
@@ -446,6 +461,9 @@ export class Daemon {
         if (!this.attachPool.detach(msg.sessionId)) {
           this.sendBgError('detach', 'Session is not attached', { sessionId: msg.sessionId });
         }
+        break;
+      case 'hub:projects:refresh':
+        this.projectSync.requestRefresh();
         break;
       case 'hub:bg:stop':
         void this.handleBgStop(msg.sessionId);

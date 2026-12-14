@@ -17,6 +17,8 @@ export interface WsClientOptions {
   heartbeatIntervalMs?: number;
   agentToken?: string;
   sshHost?: string;
+  /** Folders scanned for projects; sent in agent:register when non-empty. */
+  projectRoots?: string[];
   onMessage: (msg: HubToAgentMessage) => void;
 }
 
@@ -24,7 +26,7 @@ export interface WsClientOptions {
 const SSH_HOST_PATTERN = /^[A-Za-z0-9._@-]{1,128}$/;
 
 export function buildRegisterMessage(
-  opts: Pick<WsClientOptions, 'machineId' | 'version' | 'maxSessions' | 'os' | 'sshHost'>,
+  opts: Pick<WsClientOptions, 'machineId' | 'version' | 'maxSessions' | 'os' | 'sshHost' | 'projectRoots'>,
 ): Extract<AgentToHubMessage, { type: 'agent:register' }> {
   return {
     type: 'agent:register',
@@ -32,6 +34,8 @@ export function buildRegisterMessage(
     version: opts.version,
     maxSessions: opts.maxSessions,
     os: opts.os,
+    capabilities: ['projects'],
+    ...(opts.projectRoots && opts.projectRoots.length > 0 ? { projectRoots: opts.projectRoots } : {}),
     // An ssh host the protocol would reject (odd hostname characters) is left out, so registration still succeeds.
     ...(opts.sshHost && SSH_HOST_PATTERN.test(opts.sshHost) ? { sshHost: opts.sshHost } : {}),
   };
