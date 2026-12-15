@@ -32,6 +32,7 @@ A self-hosted workforce management platform for Claude Code. Manage, monitor, an
 - **Live Terminal Streaming** -- Watch Claude Code work in real-time via xterm.js in your browser
 - **Claude Code Agent View** -- Start, list, attach to and stop Claude Code background sessions (`claude --bg`) on any agent machine
 - **Token Login** -- The Hub refuses to start without dashboard/agent/hook tokens; the dashboard signs in with a token and an HttpOnly session cookie
+- **Projects** -- Every session belongs to the repository it runs in, across all machines; filter Sessions and Inbox by project, and open a project home with its checkouts, live sessions, history, "New session here" and "Resume last session" (sessions outside any checkout are in No project)
 - **Multi-Machine Management** -- Agents on any machine connect to a central Hub over Tailscale
 - **Session Queue** -- Queue tasks with priority ordering, auto-advance when slots free up (not yet working for background sessions; off by default)
 - **Approval System** -- Policy engine auto-approves safe actions, queues risky ones for human review

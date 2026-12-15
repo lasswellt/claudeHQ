@@ -39,6 +39,28 @@ const allSections: HelpSection[] = [
     ],
   },
   {
+    title: 'Projects',
+    icon: 'mdi-folder-outline',
+    content: [
+      {
+        q: 'What is a project?',
+        a: 'A project is a repository, identified by its git remote. Checkouts and worktrees of the same repository on every machine fold into one project. A folder that is not a git repository is a project on its own machine only. Agents find projects under their project root (usually `~/Projects`) and report them to the hub.',
+      },
+      {
+        q: 'Which sessions belong to a project?',
+        a: 'A session belongs to the project whose checkout contains the folder it runs in, on the same machine. Sessions started elsewhere (for example in your home folder) are in **No project**. Links update when sessions start or move and when agents report new checkouts.',
+      },
+      {
+        q: 'How do I filter by project?',
+        a: 'Use the **Project** select on **Sessions** (both tabs) and **Inbox**. Choose **No project** to see sessions outside any project. The choice is kept in the page address, so a filtered view can be bookmarked.',
+      },
+      {
+        q: 'What is on the project home?',
+        a: 'Open a project from **Projects** to see its checkouts on each machine, its live sessions and its history. **New session here** opens the new session dialog with the project chosen. **Resume last session** opens the most recent ended session with the resume confirmation, which states that every permission will be asked.',
+      },
+    ],
+  },
+  {
     title: 'Sessions',
     icon: 'mdi-console',
     content: [
