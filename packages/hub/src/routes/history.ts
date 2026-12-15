@@ -2,12 +2,15 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { DAL } from '../dal.js';
 
+export const projectFilterSchema = z.union([z.literal('none'), z.string().uuid()]);
+
 const historyQuery = z.object({
   q: z.string().max(200).optional(),
   machine: z.string().min(1).optional(),
   from: z.coerce.number().int().nonnegative().optional(),
   to: z.coerce.number().int().nonnegative().optional(),
   status: z.string().min(1).optional(),
+  project: projectFilterSchema.optional(),
   origin: z.enum(['cli', 'all']).default('cli'),
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -54,6 +57,7 @@ export async function historyRoutes(app: FastifyInstance, dal: DAL): Promise<voi
       from: q.from,
       to: q.to,
       status: q.status,
+      projectId: q.project,
       origin: q.origin,
       cursor,
       limit: q.limit,

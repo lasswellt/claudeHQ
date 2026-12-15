@@ -6,6 +6,8 @@ export interface SessionFilters {
   machineId?: string;
   status?: string;
   tag?: string;
+  /** Project id, or 'none' for sessions without a project. */
+  projectId?: string;
   limit?: number;
   offset?: number;
   /** Include transcript-indexed (discovered_via='scan') rows that are not live. Default false. */
@@ -18,6 +20,8 @@ export interface HistoryFilters {
   from?: number;
   to?: number;
   status?: string;
+  /** Project id, or 'none' for sessions without a project. */
+  projectId?: string;
   /** 'cli' (default) hides entrypoint sdk-cli; 'all' shows everything. */
   origin?: 'cli' | 'all';
   cursor?: { sortAt: number; id: string };
@@ -487,6 +491,12 @@ export function createDAL(db: Database.Database) {
         sql += ' AND status = ?';
         params.push(filters.status);
       }
+      if (filters?.projectId === 'none') {
+        sql += ' AND project_id IS NULL';
+      } else if (filters?.projectId) {
+        sql += ' AND project_id = ?';
+        params.push(filters.projectId);
+      }
       // CAP-010: filter by tag. SQLite json_each would be cleaner but
       // better-sqlite3 does not load the json extension by default; the
       // tag count is small so a substring-style LIKE against the
@@ -530,6 +540,12 @@ export function createDAL(db: Database.Database) {
       if (f.status) {
         sql += ' AND status = ?';
         params.push(f.status);
+      }
+      if (f.projectId === 'none') {
+        sql += ' AND project_id IS NULL';
+      } else if (f.projectId) {
+        sql += ' AND project_id = ?';
+        params.push(f.projectId);
       }
       if (f.from !== undefined) {
         sql += ` AND ${SORT_EXPR} >= ?`;

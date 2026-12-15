@@ -7,6 +7,7 @@ import type { AgentHandler } from '../ws/agent-handler.js';
 import { SESSION_DETACH_AUDIT } from '../ws/attach-viewers.js';
 import type { AuditLogger } from '../audit-log.js';
 import { checkHardStop } from '../costs/hard-stop.js';
+import { projectFilterSchema } from './history.js';
 import { streamRecording, getRecordingMeta } from '../recordings.js';
 
 /** Claude CLI flags a client may pass; value = takes a separate value token. */
@@ -107,6 +108,7 @@ export async function sessionRoutes(
       machine?: string;
       status?: string;
       tag?: string;
+      project?: string;
       limit?: string;
       offset?: string;
     };
@@ -115,10 +117,15 @@ export async function sessionRoutes(
     if (!statusResult.success) {
       return reply.code(400).send({ error: 'Invalid status value' });
     }
+    const projectResult = projectFilterSchema.optional().safeParse(req.query.project);
+    if (!projectResult.success) {
+      return reply.code(400).send({ error: "project must be a project id or 'none'" });
+    }
     return dal.listSessions({
       machineId: req.query.machine,
       status: statusResult.data,
       tag: req.query.tag,
+      projectId: projectResult.data,
       limit: req.query.limit ? parseInt(req.query.limit, 10) : undefined,
       offset: req.query.offset ? parseInt(req.query.offset, 10) : undefined,
     });
