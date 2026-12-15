@@ -6,6 +6,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { HubConfig } from '@chq/shared';
 import { initDatabase } from './db.js';
+import { backfillProjectLinks } from './project-links.js';
 import { resolveBackupDir, startBackupSchedule } from './backup.js';
 import { createDAL } from './dal.js';
 import { createAuditLogger } from './audit-log.js';
@@ -186,6 +187,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
 
   // Initialize database and DAL
   const db = initDatabase(config.databasePath);
+  backfillProjectLinks(db);
   const dal = createDAL(db);
   const auditLogger = createAuditLogger(db);
 
