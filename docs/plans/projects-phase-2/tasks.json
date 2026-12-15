@@ -1,0 +1,610 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "projects-phase-2",
+  "updated": "2026-12-15T01:00:47Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Sessions can belong to a project: migration 027 adds project_id and project_source, and session records carry projectId only when set",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/027_session_projects.sql",
+        "packages/shared/src/types.ts",
+        "packages/hub/src/dal.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'ADD COLUMN project_id' packages/hub/src/migrations/027_session_projects.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'project_id\\?: string' packages/shared/src/types.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'project_id' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null 2>&1 && echo ok)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 2.1 + review M13. 027: ALTER TABLE sessions ADD COLUMN project_id TEXT REFERENCES projects(id); ADD COLUMN project_source TEXT ('auto'|'manual'); CREATE INDEX idx_sessions_project ON sessions(project_id, status). shared SessionRecord gains optional project_id?: string. parseSessionRow emits project_id only when non-null (like branch), so session:updated never carries null. Rebuild shared with npx tsup after editing types.ts.",
+      "reuse": {
+        "decision": "extend",
+        "searched": "rg -n \"project_id\" packages/hub/src; ls packages/hub/src/migrations",
+        "candidates": [
+          {
+            "path": "packages/hub/src/migrations/025_projects.sql",
+            "verdict": "already shipped and applied on the live DB; forward-only runner, so a new 027 file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-002",
+      "title": "Hub links each session to the project whose checkout contains its folder, and backfills existing sessions at startup",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/project-links.ts",
+        "packages/hub/src/__tests__/project-links.test.ts",
+        "packages/hub/src/server.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-links.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export function linkSessions' packages/hub/src/project-links.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'backfillProjectLinks' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'LIKE' packages/hub/src/project-links.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 2.1 rule 5 (longest project_locations.path prefix of (machine_id, cwd), no LIKE: path = cwd OR substr(cwd,1,length(path)+1) = path || '/'), rule 1 (project_source='manual' never overwritten). Export linkSessions(db, scope: {machineId?: string; sessionIds?: string[]}): number (rows changed). Sets project_source='auto'. project_id = COALESCE(match, project_id) so a purged location never unlinks a session. Prepared statements, one transaction. Export backfillProjectLinks(db) = linkSessions(db, {}) and call it once in server.ts after migrations. Review M12: no requestId map; agent projectKey (rule 3) not used. Tests: worktree under main checkout links to main; sibling prefix '/a/foo' must NOT match '/a/foobar'; manual row untouched; NULL cwd stays unlinked; other machine's location never matches; purged location keeps link.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"longest|prefix|project_locations\" packages/hub/src",
+        "candidates": [
+          {
+            "path": "packages/hub/src/projects-dal.ts",
+            "verdict": "writes locations from snapshots; linking sessions is a separate concern with its own callers"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-003",
+      "title": "New and moved sessions, fresh project snapshots and history scans all update session-project links right away",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/history-dal.ts",
+        "packages/hub/src/__tests__/project-links-wiring.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-links-wiring.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'linkSessions' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'linkSessions' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'linkSessions' packages/hub/src/history-dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Call linkSessions so links appear before the session:updated broadcast: in dal.ts after insertSession, upsertAgentViewSession, ensureHookSession and the hook-session move (moveHookSessionStmt; recompute auto, review 'Missed by the design'); in agent-handler handleProjects after applySnapshot ({machineId}); in ingestHistory after the batch ({machineId, sessionIds}). Keep each call scoped (sessionIds or machineId), never a full-table relink on the hot path. Wiring test drives the DAL/ingest functions against a real in-memory DB with migrations and asserts project_id appears.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/hub/src/__tests__ packages/dashboard/app/**/__tests__",
+        "candidates": [
+          {
+            "path": "packages/hub/src/__tests__/project-links.test.ts",
+            "verdict": "unit tests of the linker; wiring across DAL and handlers is separate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-004",
+      "title": "Sessions and History APIs filter by project, including a No project bucket",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/routes/history.ts",
+        "packages/hub/src/__tests__/project-filters.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/project-filters.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"'none'\" packages/hub/src/routes/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'project' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 2.2 (sessions part). GET /api/sessions?project=<uuid|none> and GET /api/history?project=<uuid|none>; none means project_id IS NULL. Add projectId to SessionFilters/HistoryFilters in packages/hub/src/dal.ts (scope+packages/hub/src/dal.ts: only the two filter clauses, prepared params). Validate with zod (uuid or literal none); 400 otherwise.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/hub/src/__tests__ packages/dashboard/app/**/__tests__",
+        "candidates": [
+          {
+            "path": "packages/hub/src/__tests__/history-routes.test.ts",
+            "verdict": "history route only; filters span two routes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-005",
+      "title": "Inbox items name their project and can be filtered by it; push notifications use the project name",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/attention.ts",
+        "packages/hub/src/attention/engine.ts",
+        "packages/hub/src/__tests__/attention-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/attention-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/attention-notify.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'projectName' packages/hub/src/routes/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'projects|project' packages/hub/src/attention/engine.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "GET /api/attention joins projects: session context gains projectId and projectName (omit when unlinked). ?project=<uuid|none> filter. engine.ts createAttentionNotifier label: display_name, else project name, else basename(cwd) (review 'Missed by the design': basename of a bg worktree is noise). Extend attention-routes.test.ts; keep existing cases passing."
+    },
+    {
+      "id": "T-006",
+      "title": "Projects API reports live, waiting and last-activity counts, and GET /api/projects/:id returns one project with its last resumable session",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/projects.ts",
+        "packages/hub/src/__tests__/projects-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/projects-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"/api/projects/:id\" packages/hub/src/routes/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'waitingCount' packages/hub/src/routes/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "GET /api/projects: each ProjectView gains stats {liveCount (status running), waitingCount (open attention items, excluding terminal kind per review L6), sessionCount, lastActivityAt} from one grouped query, not N+1. New GET /api/projects/:id -> {project, machines} with the same shape plus lastSessionId: most recent non-running session with a claude session id that resume accepts (reuse the resume route's eligibility: completed/failed/cancelled, entrypoint != sdk-cli). 404 for unknown or hidden. Prepared statements."
+    },
+    {
+      "id": "T-007",
+      "title": "Dashboard stores know the selected project and pass it to sessions, history and inbox queries",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/projects.ts",
+        "packages/dashboard/app/stores/history.ts",
+        "packages/dashboard/app/utils/projectScope.ts",
+        "packages/dashboard/app/utils/__tests__/projectScope.test.ts"
+      ],
+      "depends_on": [
+        "T-004",
+        "T-005",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/projectScope.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/history.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export function matchesScope' packages/dashboard/app/utils/projectScope.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'fetchProject' packages/dashboard/app/stores/projects.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "utils/projectScope.ts (pure, unit-tested in utils/__tests__/projectScope.test.ts which this task also creates): type ProjectScope = '' | 'none' | uuid; matchesScope(projectId|undefined, scope); parseScope(query value). stores/projects.ts: stats fields on ProjectView (from T-006), fetchProject(id), projectName(id) lookup. stores/history.ts: project filter passed as ?project=. Attention store filtering is done client-side in T-009 via matchesScope.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n \"project\" packages/dashboard/app/utils packages/dashboard/app/stores",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/utils/projectChoices.ts",
+            "verdict": "dialog option builders; scope filtering is a different concern"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "Sessions page filters both tabs by project (kept in the URL) and each row shows its project name",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/index.vue",
+        "packages/dashboard/app/components/console/SessionRow.vue",
+        "packages/dashboard/app/components/console/__tests__/session-row.test.ts"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/console/__tests__/session-row.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'matchesScope' packages/dashboard/app/pages/sessions/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'project' packages/dashboard/app/components/console/SessionRow.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 3 Sessions. Project select (All, No project, then projects by name) above both tabs; ?project= in the URL. Active tab filters client-side with matchesScope on session.project_id; History tab passes it to the history store. SessionRow subtitle: project name before machine when linked. Loading/empty/error states per nuxt rules; empty filtered state says 'No sessions in <project>'."
+    },
+    {
+      "id": "T-009",
+      "title": "Inbox shows the project name instead of machine and folder, and can be filtered by project",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/inbox/index.vue",
+        "packages/dashboard/app/stores/attention.ts",
+        "packages/dashboard/app/components/console/InboxFocusCard.vue"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/attention.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'projectName' packages/dashboard/app/pages/inbox/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'projectName' packages/dashboard/app/stores/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 3 Inbox. AttentionSessionContext gains projectId?/projectName? (from T-005). Row sub-line: projectName, falling back to machineId / cwd basename. Project filter select next to the existing filter tabs, ?project= in the URL, client-side via matchesScope. Keep the attention store test passing."
+    },
+    {
+      "id": "T-010",
+      "title": "Projects page lists every project with machines, live and waiting counts, and Projects is the first nav item",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/projects/index.vue",
+        "packages/dashboard/app/layouts/default.vue"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "test -f packages/dashboard/app/pages/projects/index.vue",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -q \"title: 'Projects', to: '/projects'\" packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"bottomNavPaths = \\[[^]]*'/projects'\" packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 3 Navigation + review M15/M16. /projects: search box, rows sorted waiting desc then lastActivityAt desc; each row: name, owner/repo from remoteUrl, machine chips (online state from machines store), live and waiting counts; row opens /projects/:id. Refresh button calls projectsStore.refresh(). Loading/empty/error states. default.vue: Projects first in navItems; bottom nav (mobile) swaps /machines for /projects; command bar lists projects (if the command bar reads navItems/sessions, add projects there in this file only).",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/dashboard/app/pages; rg -n \"projects\" packages/dashboard/app/pages",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/pages/repos/index.vue",
+            "verdict": "container-job registry behind the containers flag (off on the live install, review M15); not a project list"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-011",
+      "title": "New session dialog can open with a project already chosen, and a session page opened with ?resume=1 shows the resume confirm strip",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/components/session/__tests__/new-bg-session-dialog.test.ts"
+      ],
+      "depends_on": [
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/session/__tests__/new-bg-session-dialog.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'initialProjectId' packages/dashboard/app/components/session/NewBgSessionDialog.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'resume' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "NewBgSessionDialog: optional prop initialProjectId; when set and the project exists, preselect it (machine/checkout follow the existing rules). [id].vue: on mount, if route.query.resume === '1' and the session is resumable, open the same Resume confirm strip T-026 of projects-history-resume added (permission mode stated); never auto-send. Component test mounts the dialog with initialProjectId and asserts the picker value.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/hub/src/__tests__ packages/dashboard/app/**/__tests__",
+        "candidates": [
+          {
+            "path": "packages/dashboard/app/components/session/__tests__",
+            "verdict": "no dialog test exists yet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T-012",
+      "title": "Project home shows checkouts per machine, live sessions and history, with New session here and Resume last session",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/projects/[id].vue"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "test -f 'packages/dashboard/app/pages/projects/[id].vue'",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -q 'initialProjectId' 'packages/dashboard/app/pages/projects/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'resume=1' 'packages/dashboard/app/pages/projects/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'lastSessionId' 'packages/dashboard/app/pages/projects/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Design 3 Project home (Phase 2 scope only: no PRs/Costs/Schedule/Settings tabs, review M14/M15). Header: name, owner/repo. Checkouts: per machine, path, branch, kind, missing flag, machine online state. Live: running/waiting sessions of this project (sessions store, matchesScope) as SessionRow. History: history store with project=<id>, load more. Buttons: 'New session here' opens NewBgSessionDialog with initialProjectId (disabled with reason when no checkout machine is online); 'Resume last session' navigates to /sessions/<lastSessionId>?resume=1 (hidden when none). 404 view for unknown id. Loading/empty/error states.",
+      "reuse": {
+        "decision": "create",
+        "searched": "ls packages/dashboard/app/pages/projects",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-013",
+      "title": "Help page and README describe Projects, project filters and the project home",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/help/index.vue",
+        "README.md"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'No project' packages/dashboard/app/pages/help/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qi 'project home' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Short user-facing text: what a project is (git remote; checkouts on every machine fold together; non-git folders are per machine), where sessions without a project go (No project), filters on Sessions and Inbox, project home buttons."
+    }
+  ]
+}
