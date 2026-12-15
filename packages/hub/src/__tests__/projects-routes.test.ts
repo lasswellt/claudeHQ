@@ -57,7 +57,8 @@ describe('projects routes', () => {
       ],
       1000,
     );
-    projectId = (db.prepare("SELECT id FROM projects WHERE name = 'app'").get() as { id: string }).id;
+    projectId = (db.prepare("SELECT id FROM projects WHERE name = 'app'").get() as { id: string })
+      .id;
     fake = {
       sent: [],
       connected: ['m1', 'm2'],
@@ -67,7 +68,11 @@ describe('projects routes', () => {
         fake.sent.push({ machineId, msg });
         if (msg.type === 'hub:bg:start') {
           queueMicrotask(() =>
-            fake.bgEvents.emit('bg', { type: 'agent:bg:started', requestId: msg.requestId, sessionId: 's1' }),
+            fake.bgEvents.emit('bg', {
+              type: 'agent:bg:started',
+              requestId: msg.requestId,
+              sessionId: 's1',
+            }),
           );
         }
         return true;
@@ -105,6 +110,100 @@ describe('projects routes', () => {
     ]);
   });
 
+  describe('stats and detail', () => {
+    const insert = (
+      id: string,
+      o: {
+        project?: string | null;
+        status?: string;
+        kind?: string | null;
+        claude?: string | null;
+        entrypoint?: string | null;
+        at?: number;
+      },
+    ): void => {
+      db.prepare(
+        `INSERT INTO sessions (id, machine_id, prompt, cwd, status, created_at, project_id, kind, claude_session_id, entrypoint, sort_at)
+         VALUES (?, 'm1', 'p', '/home/u/code/app', ?, 1, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        o.status ?? 'completed',
+        o.project === undefined ? projectId : o.project,
+        o.kind ?? null,
+        o.claude === undefined ? `c-${id}` : o.claude,
+        o.entrypoint ?? null,
+        o.at ?? 10,
+      );
+    };
+    const attention = (id: string, sessionId: string, resolved: number | null = null): void => {
+      db.prepare(
+        `INSERT INTO attention_items (id, session_id, machine_id, state, reason, summary, created_at, resolved_at)
+         VALUES (?, ?, 'm1', 'idle', ?, 's', 1, ?)`,
+      ).run(id, sessionId, `r-${id}`, resolved);
+    };
+
+    it('counts live, waiting (excluding terminals and resolved), sessions and last activity per project', async () => {
+      insert('a', { status: 'running', at: 30 });
+      insert('b', { status: 'completed', at: 20 });
+      insert('t', { status: 'running', kind: 'terminal', at: 40 });
+      insert('x', { project: null, status: 'running', at: 99 });
+      attention('i1', 'a');
+      attention('i2', 'a');
+      attention('i3', 'b', 5);
+      attention('i4', 't');
+      attention('i5', 'x');
+      const res = await app.inject({ method: 'GET', url: '/api/projects' });
+      const body = res.json() as { projects: { name: string; stats: Record<string, number> }[] };
+      const app1 = body.projects.find((p) => p.name === 'app');
+      const old = body.projects.find((p) => p.name === 'old');
+      expect(app1?.stats).toEqual({
+        liveCount: 2,
+        waitingCount: 2,
+        sessionCount: 3,
+        lastActivityAt: 40,
+      });
+      expect(old?.stats).toEqual({ liveCount: 0, waitingCount: 0, sessionCount: 0 });
+    });
+
+    it('GET /api/projects/:id returns the project with its last resumable session', async () => {
+      insert('old-ok', { status: 'completed', at: 10 });
+      insert('new-ok', { status: 'failed', at: 20 });
+      insert('sdk', { status: 'completed', entrypoint: 'sdk-cli', at: 50 });
+      insert('running', { status: 'running', at: 60 });
+      insert('noclaude', { status: 'completed', claude: null, at: 70 });
+      insert('term', { status: 'completed', kind: 'terminal', at: 80 });
+      const res = await app.inject({ method: 'GET', url: `/api/projects/${projectId}` });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as {
+        project: {
+          id: string;
+          name: string;
+          lastSessionId?: string;
+          stats: { sessionCount: number };
+        };
+        machines: { machineId: string }[];
+      };
+      expect(body.project.id).toBe(projectId);
+      expect(body.project.name).toBe('app');
+      expect(body.project.lastSessionId).toBe('new-ok');
+      expect(body.project.stats.sessionCount).toBe(6);
+      expect(body.machines.map((m) => m.machineId)).toEqual(['m1', 'm2']);
+    });
+
+    it('omits lastSessionId when nothing is resumable; 404 for unknown or hidden', async () => {
+      insert('running', { status: 'running' });
+      const ok = await app.inject({ method: 'GET', url: `/api/projects/${projectId}` });
+      expect((ok.json() as { project: Record<string, unknown> }).project).not.toHaveProperty(
+        'lastSessionId',
+      );
+      expect((await app.inject({ method: 'GET', url: '/api/projects/nope' })).statusCode).toBe(404);
+      db.prepare('UPDATE projects SET hidden = 1 WHERE id = ?').run(projectId);
+      expect(
+        (await app.inject({ method: 'GET', url: `/api/projects/${projectId}` })).statusCode,
+      ).toBe(404);
+    });
+  });
+
   it('refresh messages only capable connected agents', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/projects/refresh' });
     expect(res.statusCode).toBe(204);
@@ -129,7 +228,9 @@ describe('projects routes', () => {
       payload: { prompt: 'hi', projectId, path: '/home/u/code/old' },
     });
     expect(other.statusCode).toBe(400);
-    db.prepare("UPDATE project_locations SET missing_since = 1 WHERE path = '/home/u/code/app'").run();
+    db.prepare(
+      "UPDATE project_locations SET missing_since = 1 WHERE path = '/home/u/code/app'",
+    ).run();
     const missing = await app.inject({
       method: 'POST',
       url: '/api/machines/m1/bg-sessions',
