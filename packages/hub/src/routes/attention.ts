@@ -22,6 +22,8 @@ export interface AttentionReplyDeps {
 const listQuerySchema = z.object({
   state: z.enum(['open', 'resolved']).default('open'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
+  /** A project id, or `none` for sessions without a project. */
+  project: z.string().min(1).max(100).optional(),
 });
 
 interface AttentionJoinRow {
@@ -47,6 +49,8 @@ interface AttentionJoinRow {
   s_display_name: string | null;
   s_status: string | null;
   s_last_activity_at: number | null;
+  s_project_id: string | null;
+  pr_name: string | null;
   p_id: string | null;
   p_tool_name: string | null;
   p_tool_input: string | null;
@@ -65,6 +69,9 @@ export interface AttentionSessionContext {
   status: string | null;
   source: string | null;
   lastActivityAt: number | null;
+  /** Owning project; both omitted when the session has none. */
+  projectId?: string;
+  projectName?: string;
 }
 
 /** Newest pending approval of an awaiting_approval item's session. */
@@ -83,7 +90,7 @@ export type AttentionListEntry = AttentionItem & {
 
 /**
  * Attention inbox REST routes (cookie auth applied globally to /api/*).
- * GET /api/attention?state=open|resolved&limit=1..200 -> { items: AttentionListEntry[] }
+ * GET /api/attention?state=open|resolved&limit=1..200&project=<uuid|none> -> { items: AttentionListEntry[] }
  * POST /api/attention/:id/resolve -> { item: AttentionItem } (404 unknown, 409 already resolved)
  * POST /api/attention/:id/reply {text} -> 202 {sent:true} once forwarded to the agent
  *   (404 unknown, 409 resolved/machine offline/reply pending, 422 not a background session).
@@ -109,24 +116,30 @@ export async function attentionRoutes(
   const openStmt = db.prepare(
     `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind, s.source AS s_source, s.attachable AS s_attachable,
             s.display_name AS s_display_name, s.status AS s_status, s.last_activity_at AS s_last_activity_at,
+            s.project_id AS s_project_id, pr.name AS pr_name,
             p.id AS p_id, p.tool_name AS p_tool_name, p.tool_input AS p_tool_input,
             p.risk_level AS p_risk_level, p.held_reason AS p_held_reason
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id
+     LEFT JOIN projects pr ON pr.id = s.project_id
      LEFT JOIN approval_requests p ON a.state = 'awaiting_approval' AND p.id = (
        SELECT r.id FROM approval_requests r WHERE r.session_id = a.session_id AND r.status = 'pending'
        ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1)
-     WHERE a.resolved_at IS NULL ORDER BY a.created_at DESC, a.id LIMIT ?`,
+     WHERE a.resolved_at IS NULL AND (:project IS NULL OR (:project = 'none' AND s.project_id IS NULL) OR s.project_id = :project)
+     ORDER BY a.created_at DESC, a.id LIMIT :limit`,
   );
   const resolvedStmt = db.prepare(
     `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind, s.source AS s_source, s.attachable AS s_attachable,
             s.display_name AS s_display_name, s.status AS s_status, s.last_activity_at AS s_last_activity_at,
+            s.project_id AS s_project_id, pr.name AS pr_name,
             p.id AS p_id, p.tool_name AS p_tool_name, p.tool_input AS p_tool_input,
             p.risk_level AS p_risk_level, p.held_reason AS p_held_reason
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id
+     LEFT JOIN projects pr ON pr.id = s.project_id
      LEFT JOIN approval_requests p ON a.state = 'awaiting_approval' AND p.id = (
        SELECT r.id FROM approval_requests r WHERE r.session_id = a.session_id AND r.status = 'pending'
        ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1)
-     WHERE a.resolved_at IS NOT NULL ORDER BY a.resolved_at DESC, a.id LIMIT ?`,
+     WHERE a.resolved_at IS NOT NULL AND (:project IS NULL OR (:project = 'none' AND s.project_id IS NULL) OR s.project_id = :project)
+     ORDER BY a.resolved_at DESC, a.id LIMIT :limit`,
   );
   const existsStmt = db.prepare('SELECT resolved_at FROM attention_items WHERE id = ?');
 
@@ -135,8 +148,11 @@ export async function attentionRoutes(
     if (!parsed.success) {
       return reply.code(400).send({ error: 'Invalid query', details: parsed.error.flatten() });
     }
-    const { state, limit } = parsed.data;
-    const rows = (state === 'open' ? openStmt : resolvedStmt).all(limit) as AttentionJoinRow[];
+    const { state, limit, project } = parsed.data;
+    const rows = (state === 'open' ? openStmt : resolvedStmt).all({
+      limit,
+      project: project ?? null,
+    }) as AttentionJoinRow[];
     const items: AttentionListEntry[] = rows.map((row) => {
       const item = attentionItemSchema.parse({
         id: row.id,
@@ -166,6 +182,9 @@ export async function attentionRoutes(
           status: row.s_status,
           source: row.s_source,
           lastActivityAt: row.s_last_activity_at,
+          ...(row.s_project_id !== null && row.pr_name !== null
+            ? { projectId: row.s_project_id, projectName: row.pr_name }
+            : {}),
         },
         approval:
           row.p_id !== null && row.p_risk_level !== null

@@ -357,6 +357,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await historyRoutes(app, dal);
   await activityRoutes(app, db);
   const attentionNotifications = new NotificationEngine(db, app.log);
+  const projectNameStmt = db.prepare('SELECT name FROM projects WHERE id = ?');
   const attentionEngine = createAttentionEngine({
     store: createAttentionStore(db),
     dal,
@@ -364,6 +365,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     notify: createAttentionNotifier({
       dal,
       dispatch: (e) => attentionNotifications.dispatch(e),
+      projectName: (id) => (projectNameStmt.get(id) as { name: string } | undefined)?.name,
       onError: (err) => app.log.error({ err }, 'attention notification failed'),
     }),
   });

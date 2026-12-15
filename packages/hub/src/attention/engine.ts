@@ -374,6 +374,8 @@ export function attentionNotificationType(item: AttentionItem): string | null {
 export interface AttentionNotifierDeps {
   dal: Pick<DAL, 'getSession'>;
   dispatch: (event: NotificationEvent) => Promise<void>;
+  /** Name of a project by id; without it notifications skip the project-name label. */
+  projectName?: (projectId: string) => string | undefined;
   onError?: (err: unknown) => void;
 }
 
@@ -390,7 +392,13 @@ export function createAttentionNotifier(
     const type = attentionNotificationType(item);
     if (!type) return;
     const session = deps.dal.getSession(item.sessionId);
-    const name = session?.display_name || (session?.cwd ? basename(session.cwd) : '') || item.sessionId.slice(0, 8);
+    // A background worktree's folder name is noise, so the project name beats the cwd basename.
+    const projectName = session?.project_id ? deps.projectName?.(session.project_id) : undefined;
+    const name =
+      session?.display_name ||
+      projectName ||
+      (session?.cwd ? basename(session.cwd) : '') ||
+      item.sessionId.slice(0, 8);
     deps
       .dispatch({
         type,

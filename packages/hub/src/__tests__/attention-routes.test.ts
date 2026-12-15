@@ -8,6 +8,8 @@ import { registerAuth, signSession } from '../auth.js';
 import { createAttentionEngine, type AttentionMessage } from '../attention/engine.js';
 import { createAttentionStore } from '../attention/store.js';
 import { attentionRoutes } from '../routes/attention.js';
+import { createAttentionNotifier } from '../attention/engine.js';
+import type { NotificationEvent } from '../notifications.js';
 
 const SECRET = 'test-secret';
 const SID = '11111111-1111-4111-8111-111111111111';
@@ -132,6 +134,80 @@ describe('attention routes', () => {
       items = (await get('/api/attention?state=open')).json().items;
       expect(items[0].state).not.toBe('awaiting_approval');
       expect(items[0].approval).toBeNull();
+    });
+  });
+
+  describe('project context and filter', () => {
+    const SID2 = '22222222-2222-4222-8222-222222222222';
+    const PID = '33333333-3333-4333-8333-333333333333';
+
+    beforeEach(() => {
+      db.prepare("INSERT INTO projects (id, name) VALUES (?, 'Acme API')").run(PID);
+      const dal = createDAL(db);
+      dal.insertSession({ id: SID2, machineId: 'm1', prompt: 'other', cwd: '/work/y' });
+      db.prepare('UPDATE sessions SET project_id = ? WHERE id = ?').run(PID, SID);
+      engine.apply({ sessionId: SID, event: { kind: 'stop', lastAssistantMessage: 'Which one?' } });
+      engine.apply({ sessionId: SID2, event: { kind: 'stop', lastAssistantMessage: 'Which two?' } });
+    });
+
+    it('adds projectId and projectName for linked sessions and omits them otherwise', async () => {
+      const { items } = (await get('/api/attention')).json();
+      const linked = items.find((i: { sessionId: string }) => i.sessionId === SID);
+      const unlinked = items.find((i: { sessionId: string }) => i.sessionId === SID2);
+      expect(linked.session).toMatchObject({ projectId: PID, projectName: 'Acme API' });
+      expect(unlinked.session).not.toHaveProperty('projectId');
+      expect(unlinked.session).not.toHaveProperty('projectName');
+    });
+
+    it('filters by project id and by none', async () => {
+      const ids = async (q: string): Promise<string[]> =>
+        (await get(`/api/attention?${q}`)).json().items.map((i: { sessionId: string }) => i.sessionId);
+      expect(await ids(`project=${PID}`)).toEqual([SID]);
+      expect(await ids('project=none')).toEqual([SID2]);
+      expect(await ids('project=44444444-4444-4444-8444-444444444444')).toEqual([]);
+      expect((await ids('')).sort()).toEqual([SID, SID2].sort());
+    });
+
+    it('applies the project filter to resolved items too', async () => {
+      const { items } = (await get(`/api/attention?project=${PID}`)).json();
+      await app.inject({ method: 'POST', url: `/api/attention/${items[0].id}/resolve`, headers: { cookie } });
+      const resolved = (await get(`/api/attention?state=resolved&project=${PID}`)).json().items;
+      expect(resolved).toHaveLength(1);
+      expect((await get('/api/attention?state=resolved&project=none')).json().items).toHaveLength(0);
+    });
+
+    it('rejects an empty project filter', async () => {
+      expect((await get('/api/attention?project=')).statusCode).toBe(400);
+    });
+
+    it('notification label is display_name, else project name, else cwd basename', async () => {
+      const dal = createDAL(db);
+      const events: NotificationEvent[] = [];
+      const notify = createAttentionNotifier({
+        dal,
+        dispatch: async (e) => {
+          events.push(e);
+        },
+        projectName: (id) => (db.prepare('SELECT name FROM projects WHERE id = ?').get(id) as { name: string } | undefined)?.name,
+      });
+      const item = (sessionId: string): Parameters<typeof notify>[0]['item'] => ({
+        id: 'a1',
+        sessionId,
+        machineId: 'm1',
+        state: 'awaiting_reply',
+        reason: 'stop_question',
+        summary: 'Which?',
+        waitingFor: null,
+        autoContinueCount: 0,
+        createdAt: 1,
+      });
+      notify({ item: item(SID) });
+      expect(events[0]!.data?.['sessionName']).toBe('bg one');
+      db.prepare('UPDATE sessions SET display_name = NULL WHERE id = ?').run(SID);
+      notify({ item: item(SID) });
+      expect(events[1]!.data?.['sessionName']).toBe('Acme API');
+      notify({ item: item(SID2) });
+      expect(events[2]!.data?.['sessionName']).toBe('y');
     });
   });
 });
