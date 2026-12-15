@@ -30,7 +30,10 @@ describe('SessionRow', () => {
 
   it('prefers display_name and shows an amber attention word when waiting', () => {
     const wrapper = mount(SessionRow, {
-      props: { session: make({ display_name: 'Nightly', attention_state: 'awaiting_approval' }), now: 1010 },
+      props: {
+        session: make({ display_name: 'Nightly', attention_state: 'awaiting_approval' }),
+        now: 1010,
+      },
     });
 
     expect(wrapper.text()).toContain('Nightly');
@@ -42,7 +45,9 @@ describe('SessionRow', () => {
     const failed = mount(SessionRow, {
       props: { session: make({ status: 'failed', ended_at: 1030 }), now: 99999 },
     });
-    const done = mount(SessionRow, { props: { session: make({ status: 'completed' }), now: 1010 } });
+    const done = mount(SessionRow, {
+      props: { session: make({ status: 'completed' }), now: 1010 },
+    });
 
     expect(failed.text()).toContain('Failed');
     expect(failed.text()).toContain('30s');
@@ -84,10 +89,27 @@ describe('SessionRow', () => {
     expect(wrapper.find('.session-row__where').text()).toBe('Studio / /srv/app');
   });
 
+  it('puts the project name before the machine when given', () => {
+    const wrapper = mount(SessionRow, {
+      props: { session: make({}), machineName: 'Studio', projectName: 'claudeHQ', now: 1010 },
+    });
+    const bare = mount(SessionRow, {
+      props: { session: make({}), machineName: 'Studio', now: 1010 },
+    });
+
+    expect(wrapper.find('.session-row__where').text()).toBe('claudeHQ / Studio / /srv/app');
+    expect(bare.find('.session-row__where').text()).toBe('Studio / /srv/app');
+  });
+
   it('shows diff counts for finished sessions with both counts only', () => {
     const done = mount(SessionRow, {
       props: {
-        session: make({ status: 'completed', ended_at: 1030, diff_insertions: 12, diff_deletions: 3 }),
+        session: make({
+          status: 'completed',
+          ended_at: 1030,
+          diff_insertions: 12,
+          diff_deletions: 3,
+        }),
         now: 1030,
       },
     });
@@ -95,7 +117,10 @@ describe('SessionRow', () => {
       props: { session: make({ diff_insertions: 12, diff_deletions: 3 }), now: 1010 },
     });
     const partial = mount(SessionRow, {
-      props: { session: make({ status: 'completed', ended_at: 1030, diff_insertions: 12 }), now: 1030 },
+      props: {
+        session: make({ status: 'completed', ended_at: 1030, diff_insertions: 12 }),
+        now: 1030,
+      },
     });
     const absent = mount(SessionRow, {
       props: { session: make({ status: 'completed', ended_at: 1030 }), now: 1030 },

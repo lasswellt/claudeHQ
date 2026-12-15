@@ -5,6 +5,8 @@ import type { SessionRecord } from '@chq/shared/browser';
 import { useHistoryStore } from '../../stores/history';
 import { useSessionsStore } from '../../stores/sessions';
 import { useMachinesStore } from '../../stores/machines';
+import { useProjectsStore } from '../../stores/projects';
+import { matchesScope, parseScope, SCOPE_NONE } from '../../utils/projectScope';
 import { useWebSocket } from '../../composables/useWebSocket';
 import NewBgSessionDialog from '../../components/session/NewBgSessionDialog.vue';
 
@@ -15,10 +17,14 @@ const route = useRoute();
 const historyStore = useHistoryStore();
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
+const projectsStore = useProjectsStore();
 const search = ref('');
 // Open on what needs watching: waiting and running together.
 const tab = ref(route.query.tab === 'history' ? 'history' : 'active');
 const machineFilter = ref<string>('');
+// Project scope ('' all, 'none' no project, else a project id) is shared by both tabs and kept in the URL.
+const projectScope = ref(parseScope(route.query.project));
+historyStore.setFilters({ project: projectScope.value });
 const now = ref(Math.floor(Date.now() / 1000));
 const { onMessage } = useWebSocket();
 let tick: ReturnType<typeof setInterval> | null = null;
@@ -31,6 +37,7 @@ function queryString(v: unknown): string {
 // History filters live in the URL so a filtered view can be shared or reloaded.
 function syncUrl(): void {
   const query: Record<string, string> = {};
+  if (projectScope.value) query.project = projectScope.value;
   if (tab.value === 'history') {
     query.tab = 'history';
     if (historyStore.q) query.q = historyStore.q;
@@ -60,9 +67,15 @@ watch(
     historyStore.from,
     historyStore.to,
     historyStore.origin,
+    historyStore.project,
   ],
   historyChanged,
 );
+
+watch(projectScope, (v) => {
+  historyStore.setFilters({ project: v });
+  if (tab.value !== 'history') syncUrl();
+});
 
 watch(tab, (t) => {
   syncUrl();
@@ -73,6 +86,33 @@ const showProgrammatic = computed({
   get: () => historyStore.origin === 'all',
   set: (v: boolean) => historyStore.setFilters({ origin: v ? 'all' : 'cli' }),
 });
+
+const projectOptions = computed(() => {
+  const list = [...projectsStore.projects].sort((a, b) => a.name.localeCompare(b.name));
+  const scope = projectScope.value;
+  if (scope && scope !== SCOPE_NONE && !list.some((p) => p.id === scope)) {
+    // Linked from a URL before the project list has loaded (or for a project that is gone).
+    return [...list, { id: scope, name: projectsStore.projectName(scope) ?? 'Unknown project' }];
+  }
+  return list;
+});
+
+const scopeLabel = computed<string>(() =>
+  projectScope.value === SCOPE_NONE
+    ? 'No project'
+    : (projectsStore.projectName(projectScope.value) ?? 'this project'),
+);
+
+function emptyText(fallback: string): string {
+  if (!projectScope.value) return fallback;
+  return projectScope.value === SCOPE_NONE
+    ? 'No sessions without a project.'
+    : `No sessions in ${scopeLabel.value}.`;
+}
+
+function projectOf(s: SessionRecord): string | undefined {
+  return projectsStore.projectName(s.project_id);
+}
 
 function historyRow(s: SessionRecord): SessionRecord {
   const title = (s as SessionRecord & { title?: string }).title;
@@ -103,12 +143,18 @@ onMounted(() => {
   }
   sessionsStore.fetchSessions();
   machinesStore.fetchMachines();
+  void projectsStore.fetchProjects();
   tick = setInterval(() => {
     now.value = Math.floor(Date.now() / 1000);
   }, 30_000);
   unsubscribers.push(
     onMessage('attention:upserted', () => sessionsStore.refetchSoon()),
     onMessage('attention:resolved', () => sessionsStore.refetchSoon()),
+    // The hub relinks sessions to projects on a projects update, so session rows are stale too.
+    onMessage('projects:updated', () => {
+      projectsStore.handleUpdated();
+      sessionsStore.refetchSoon();
+    }),
   );
 });
 
@@ -159,7 +205,9 @@ const filteredSessions = computed(() => {
   };
   const group = groups[tab.value] ?? sessionsStore.sessions;
   const tagged = new Set(sessionsStore.filteredSessions.map((s) => s.id));
-  let result = group.filter((s) => tagged.has(s.id));
+  let result = group.filter(
+    (s) => tagged.has(s.id) && matchesScope(s.project_id, projectScope.value),
+  );
 
   if (machineFilter.value) {
     result = result.filter((s) => s.machine_id === machineFilter.value);
@@ -198,6 +246,17 @@ function resumeFromRow(id: string): void {
       <button type="button" class="sessions__btn" @click="showNew = true">New session</button>
       <NuxtLink to="/sessions/grid" class="sessions__btn">Grid</NuxtLink>
     </header>
+
+    <div class="sessions__filters">
+      <label class="sessions__field">
+        <span>Project</span>
+        <select v-model="projectScope">
+          <option value="">All projects</option>
+          <option :value="SCOPE_NONE">No project</option>
+          <option v-for="p in projectOptions" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </label>
+    </div>
 
     <ConsoleUnderlineTabs v-model="tab" :items="tabItems" label="Session filter" />
 
@@ -238,7 +297,7 @@ function resumeFromRow(id: string): void {
           : null
       "
       :empty="historyStore.items.length === 0"
-      empty-text="No past sessions match these filters."
+      :empty-text="emptyText('No past sessions match these filters.')"
       @retry="historyStore.fetchPage()"
     >
       <ConsoleSessionRow
@@ -246,6 +305,7 @@ function resumeFromRow(id: string): void {
         :key="s.id"
         :session="historyRow(s)"
         :machine-name="historyMeta(s)"
+        :project-name="projectOf(s)"
         :now="now"
         @open="goToSession"
         @resume="resumeFromRow"
@@ -313,7 +373,7 @@ function resumeFromRow(id: string): void {
       :loading="sessionsStore.loading && sessionsStore.sessions.length === 0"
       :error="sessionsStore.error ? `Failed to load sessions: ${sessionsStore.error}` : null"
       :empty="filteredSessions.length === 0"
-      empty-text="No sessions here. Start one with New session."
+      :empty-text="emptyText('No sessions here. Start one with New session.')"
       @retry="sessionsStore.fetchSessions()"
     >
       <ConsoleSessionRow
@@ -321,6 +381,7 @@ function resumeFromRow(id: string): void {
         :key="s.id"
         :session="s"
         :machine-name="machineName(s.machine_id)"
+        :project-name="projectOf(s)"
         :now="now"
         @open="goToSession"
         @resume="resumeFromRow"

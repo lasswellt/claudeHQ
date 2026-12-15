@@ -8,6 +8,7 @@ import StatusWord from './StatusWord.vue';
 interface Props {
   session: SessionRecord;
   machineName?: string;
+  projectName?: string;
   now?: number;
 }
 
@@ -55,12 +56,8 @@ const title = computed<string>(
 
 const where = computed<string>(() => {
   const s = props.session;
-  const place = s.branch
-    ? s.branch
-    : s.head_sha
-      ? `detached ${s.head_sha.slice(0, 7)}`
-      : s.cwd;
-  return [props.machineName ?? s.machine_id, place].filter(Boolean).join(' / ');
+  const place = s.branch ? s.branch : s.head_sha ? `detached ${s.head_sha.slice(0, 7)}` : s.cwd;
+  return [props.projectName, props.machineName ?? s.machine_id, place].filter(Boolean).join(' / ');
 });
 
 const diff = computed<{ add: number; del: number } | null>(() => {
@@ -85,9 +82,13 @@ const elapsed = computed<string>(() => {
       @click.prevent="emit('open', session.id)"
     >
       <span class="session-row__title">{{ title }}</span>
-      <span class="session-row__where">{{ where }}<template v-if="diff">
-        <span class="session-row__diff-add"> +{{ diff.add }}</span>
-        <span class="session-row__diff-del"> −{{ diff.del }}</span></template></span>
+      <span class="session-row__where"
+        >{{ where
+        }}<template v-if="diff">
+          <span class="session-row__diff-add"> +{{ diff.add }}</span>
+          <span class="session-row__diff-del"> −{{ diff.del }}</span></template
+        ></span
+      >
       <span class="session-row__meta">
         <StatusWord :label="state.label" :tone="state.tone" />
         <span v-if="elapsed" class="session-row__elapsed">{{ elapsed }}</span>
