@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
 import type { SessionRecord } from '@chq/shared/browser';
+import type { ProjectScope } from '../utils/projectScope';
 
 export type HistoryOrigin = 'cli' | 'all';
 
@@ -10,6 +11,7 @@ export interface HistoryFilters {
   from: string;
   to: string;
   origin: HistoryOrigin;
+  project: ProjectScope;
 }
 
 interface HistoryResponse {
@@ -25,6 +27,7 @@ export const useHistoryStore = defineStore('history', () => {
   const from = ref('');
   const to = ref('');
   const origin = ref<HistoryOrigin>('cli');
+  const project = ref<ProjectScope>('');
 
   const items = ref<SessionRecord[]>([]);
   const nextCursor = ref<string | null>(null);
@@ -46,12 +49,14 @@ export const useHistoryStore = defineStore('history', () => {
     if (next.from !== undefined) from.value = next.from;
     if (next.to !== undefined) to.value = next.to;
     if (next.origin !== undefined) origin.value = next.origin;
+    if (next.project !== undefined) project.value = next.project;
   }
 
   function buildQuery(cursor?: string): string {
     const p = new URLSearchParams();
     if (q.value.trim()) p.set('q', q.value.trim());
     if (machine.value) p.set('machine', machine.value);
+    if (project.value) p.set('project', project.value);
     const fromTs = dateToEpoch(from.value, false);
     const toTs = dateToEpoch(to.value, true);
     if (fromTs !== undefined) p.set('from', String(fromTs));
@@ -132,6 +137,7 @@ export const useHistoryStore = defineStore('history', () => {
     from,
     to,
     origin,
+    project,
     items,
     nextCursor,
     loading,
