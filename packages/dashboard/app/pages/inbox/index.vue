@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import {
   useAttentionStore,
   type AttentionEntry,
   type AttentionFilter,
 } from '../../stores/attention';
 import { useApprovalsStore } from '../../stores/approvals';
+import { useProjectsStore } from '../../stores/projects';
+import { parseScope, SCOPE_ALL, SCOPE_NONE } from '../../utils/projectScope';
 
 definePageMeta({ layout: 'default' });
 
 const store = useAttentionStore();
 const approvals = useApprovalsStore();
+const projects = useProjectsStore();
+const route = useRoute();
+const router = useRouter();
 const started = ref(false);
 const busy = ref(false);
 const confirmingKillId = ref<string | null>(null);
@@ -22,7 +27,17 @@ let tick: ReturnType<typeof setInterval> | null = null;
 
 // Live updates (attention:upserted / attention:resolved) are wired in the default layout.
 
+// ?project= is the source of truth for the project filter.
+store.scope = parseScope(route.query.project);
+watch(
+  () => route.query.project,
+  (value) => {
+    store.scope = parseScope(value);
+  },
+);
+
 onMounted(async () => {
+  if (projects.projects.length === 0) void projects.fetchProjects();
   tick = setInterval(() => {
     now.value = Math.floor(Date.now() / 1000);
   }, 30_000);
@@ -35,11 +50,35 @@ onUnmounted(() => {
 });
 
 const filterTabs = computed(() => [
-  { key: 'all', label: 'All', count: store.counts.all },
-  { key: 'questions', label: 'Questions', count: store.counts.questions },
-  { key: 'approvals', label: 'Approvals', count: store.counts.approvals },
-  { key: 'faults', label: 'Faults', count: store.counts.faults },
+  { key: 'all', label: 'All', count: store.scopedCounts.all },
+  { key: 'questions', label: 'Questions', count: store.scopedCounts.questions },
+  { key: 'approvals', label: 'Approvals', count: store.scopedCounts.approvals },
+  { key: 'faults', label: 'Faults', count: store.scopedCounts.faults },
 ]);
+
+const projectOptions = computed(() => {
+  const named = projects.projects.map((p) => ({ value: p.id, label: p.name }));
+  // Keep a deep-linked project selectable before the project list has loaded.
+  if (
+    store.scope !== SCOPE_ALL &&
+    store.scope !== SCOPE_NONE &&
+    !named.some((o) => o.value === store.scope)
+  ) {
+    named.push({ value: store.scope, label: 'Selected project' });
+  }
+  return [
+    { value: SCOPE_ALL, label: 'All projects' },
+    { value: SCOPE_NONE, label: 'No project' },
+    ...named,
+  ];
+});
+
+function setScope(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value;
+  confirmingKillId.value = null;
+  const { project: _previous, ...rest } = route.query;
+  void router.replace({ query: value === SCOPE_ALL ? rest : { ...rest, project: value } });
+}
 
 const showState = computed(
   () => !started.value || (store.loading && store.items.length === 0) || !!store.error,
@@ -120,6 +159,14 @@ function tone(item: AttentionEntry): 'amber' | 'ice' | 'fault' | 'mid' {
     default:
       return 'mid';
   }
+}
+
+/** Row sub-line: the project name, else machine id / last folder of the cwd. */
+function subline(item: AttentionEntry): string {
+  const { projectName, cwd } = item.session;
+  if (projectName) return projectName;
+  const folder = cwd?.split(/[\\/]/).filter(Boolean).pop();
+  return folder ? `${item.machineId} / ${folder}` : item.machineId;
 }
 
 function openSession(item: AttentionEntry): void {
@@ -243,7 +290,7 @@ async function retry(): Promise<void> {
   <div class="inbox">
     <header class="inbox__header">
       <h1 class="inbox__title">Inbox</h1>
-      <span class="inbox__total">{{ store.counts.all }} waiting on you</span>
+      <span class="inbox__total">{{ store.scopedCounts.all }} waiting on you</span>
     </header>
 
     <ConsoleUnderlineTabs
@@ -252,6 +299,18 @@ async function retry(): Promise<void> {
       label="Inbox filter"
       @update:model-value="setFilter"
     />
+
+    <div class="inbox__scope">
+      <label class="inbox__scope-label" for="inbox-project">Project</label>
+      <select
+        id="inbox-project"
+        class="inbox__scope-select"
+        :value="store.scope"
+        @change="setScope"
+      >
+        <option v-for="o in projectOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+      </select>
+    </div>
 
     <ConsoleRowList
       v-if="showState"
@@ -283,7 +342,7 @@ async function retry(): Promise<void> {
             <button type="button" class="inbox__row" @click="pick(item)">
               <ConsoleStatusWord :label="kindLabel(item)" :tone="tone(item)" />
               <span class="inbox__row-title">{{ titleOf(item) }}</span>
-              <span class="inbox__row-sub">{{ item.machineId }}</span>
+              <span class="inbox__row-sub">{{ subline(item) }}</span>
             </button>
           </li>
         </ul>
@@ -297,7 +356,7 @@ async function retry(): Promise<void> {
               <a :href="`/sessions/${item.sessionId}`" @click.prevent="openSession(item)">
                 {{ titleOf(item) }}
               </a>
-              <span class="inbox__row-sub">{{ item.machineId }} / {{ item.summary }}</span>
+              <span class="inbox__row-sub">{{ subline(item) }} / {{ item.summary }}</span>
               <span v-if="store.actionErrors[item.id]" class="inbox__error" role="alert">
                 {{ store.actionErrors[item.id] }}
               </span>
@@ -360,6 +419,26 @@ async function retry(): Promise<void> {
 .inbox__total {
   font-size: 13px;
   opacity: 0.7;
+}
+.inbox__scope {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.inbox__scope-label {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.inbox__scope-select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: rgb(var(--v-theme-background));
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
 }
 .inbox__empty {
   margin: 0;

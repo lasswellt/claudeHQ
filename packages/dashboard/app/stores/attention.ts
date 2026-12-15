@@ -1,6 +1,7 @@
 import { ref, computed, onScopeDispose } from 'vue';
 import { defineStore } from 'pinia';
 import type { AttentionItem } from '@chq/shared/browser';
+import { matchesScope, SCOPE_ALL, type ProjectScope } from '../utils/projectScope';
 
 /** Session context the hub joins onto each GET /api/attention entry. */
 export interface AttentionSessionContext {
@@ -13,6 +14,8 @@ export interface AttentionSessionContext {
   status: string | null;
   source: string | null;
   lastActivityAt: number | null;
+  projectId?: string;
+  projectName?: string;
 }
 
 /** Newest pending approval of an awaiting_approval item's session. */
@@ -50,11 +53,21 @@ export const useAttentionStore = defineStore('attention', () => {
   const problems = computed(() =>
     items.value.filter((i) => i.state === 'errored' || i.state === 'stalled'),
   );
-  const done = computed(() =>
+  const finished = computed(() =>
     items.value.filter(
       (i) => !['awaiting_reply', 'awaiting_approval', 'errored', 'stalled'].includes(i.state),
     ),
   );
+
+  /** Project filter for the inbox view: '' = all, 'none' = no project, else a project id. */
+  const scope = ref<ProjectScope>(SCOPE_ALL);
+  const inScope = (list: AttentionEntry[]): AttentionEntry[] =>
+    list.filter((i) => matchesScope(i.session.projectId, scope.value));
+  const scopedNeedsReply = computed(() => inScope(needsReply.value));
+  const scopedApprovals = computed(() => inScope(approvals.value));
+  const scopedProblems = computed(() => inScope(problems.value));
+  /** Finished items in the selected project scope. */
+  const done = computed(() => inScope(finished.value));
 
   const filter = ref<AttentionFilter>('all');
   /** Item brought to front by the user; ignored once it leaves the queue. */
@@ -62,22 +75,28 @@ export const useAttentionStore = defineStore('attention', () => {
   /** Skipped item ids, oldest skip first; they sort after unskipped items. */
   const skippedIds = ref<string[]>([]);
 
-  const counts = computed<Record<AttentionFilter, number>>(() => {
-    const q = needsReply.value.length;
-    const a = approvals.value.length;
-    const f = problems.value.length;
+  function tally(q: number, a: number, f: number): Record<AttentionFilter, number> {
     return { all: q + a + f, questions: q, approvals: a, faults: f };
-  });
+  }
+
+  /** Unscoped: the nav badge counts everything waiting, whatever the project filter. */
+  const counts = computed<Record<AttentionFilter, number>>(() =>
+    tally(needsReply.value.length, approvals.value.length, problems.value.length),
+  );
+  /** Counts within the selected project scope (inbox tabs). */
+  const scopedCounts = computed<Record<AttentionFilter, number>>(() =>
+    tally(scopedNeedsReply.value.length, scopedApprovals.value.length, scopedProblems.value.length),
+  );
 
   const queue = computed<AttentionEntry[]>(() => {
     const actionable =
       filter.value === 'questions'
-        ? needsReply.value
+        ? scopedNeedsReply.value
         : filter.value === 'approvals'
-          ? approvals.value
+          ? scopedApprovals.value
           : filter.value === 'faults'
-            ? problems.value
-            : [...needsReply.value, ...approvals.value, ...problems.value];
+            ? scopedProblems.value
+            : [...scopedNeedsReply.value, ...scopedApprovals.value, ...scopedProblems.value];
     const rank = (id: string): number => skippedIds.value.indexOf(id);
     return [...actionable].sort((x, y) => {
       const rx = rank(x.id);
@@ -275,7 +294,9 @@ export const useAttentionStore = defineStore('attention', () => {
     problems,
     done,
     filter,
+    scope,
     counts,
+    scopedCounts,
     queue,
     focused,
     upNext,

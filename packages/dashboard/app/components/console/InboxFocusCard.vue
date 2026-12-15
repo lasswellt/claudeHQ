@@ -68,9 +68,12 @@ const title = computed<string>(
   () => props.item.session.name ?? props.item.session.prompt?.slice(0, 80) ?? props.item.sessionId,
 );
 
-const meta = computed<string>(
-  () => `${props.item.machineId} / ${props.item.session.cwd ?? 'unknown directory'}`,
-);
+const meta = computed<string>(() => {
+  const { projectName, cwd } = props.item.session;
+  return projectName
+    ? `${projectName} / ${props.item.machineId}`
+    : `${props.item.machineId} / ${cwd ?? 'unknown directory'}`;
+});
 
 const payload = computed<string>(() => {
   const { approval, lastAssistantMessage, error, summary } = props.item;
