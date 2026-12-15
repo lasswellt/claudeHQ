@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { HistorySummary } from '@chq/shared';
+import { linkSessions } from './project-links.js';
 
 interface ExistingRow {
   id: string;
@@ -77,6 +78,7 @@ export function ingestHistory(
       path = excluded.path, size_bytes = excluded.size_bytes, mtime = excluded.mtime, state = 'present'
   `);
 
+  const touchedIds: string[] = [];
   const run = db.transaction(() => {
     ensureMachine.run(machineId, now);
     for (const s of summaries) {
@@ -108,6 +110,7 @@ export function ingestHistory(
       const existing = find.get(s.sessionId, s.sessionId, s.sessionId) as ExistingRow | undefined;
       if (!existing) {
         insert.run(params);
+        touchedIds.push(s.sessionId);
       } else {
         const running = existing.status === 'running';
         const sameMachine = existing.machine_id === machineId;
@@ -119,10 +122,12 @@ export function ingestHistory(
         if (wins) {
           updateMeta.run({ ...params, id: existing.id });
           if (!running) takeOwnership.run({ id: existing.id, machineId, lastAt });
+          touchedIds.push(existing.id);
         }
       }
       upsertTranscript.run(machineId, s.sessionId, s.path, s.sizeBytes, toSeconds(s.mtime) ?? now);
     }
   });
   run();
+  linkSessions(db, { sessionIds: touchedIds });
 }

@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { linkSessions } from './project-links.js';
 import type { SessionRecord, MachineRecord, QueueTask, AgentViewSessionInfo } from '@chq/shared';
 
 export interface SessionFilters {
@@ -275,6 +276,10 @@ export function createDAL(db: Database.Database) {
   const moveHookSessionStmt = db.prepare(
     "UPDATE sessions SET machine_id = ?, cwd = CASE WHEN ? = '' THEN cwd ELSE ? END WHERE id = ? AND source = 'agent_view'",
   );
+  // A moved session's auto link belonged to the old machine's checkouts; manual links stay.
+  const clearAutoLinkStmt = db.prepare(
+    "UPDATE sessions SET project_id = NULL, project_source = NULL WHERE id = ? AND project_source = 'auto'",
+  );
   const ensureHookSessionTx = db.transaction(
     (sessionId: string, machineId: string, cwd: string): { movedFrom: string } | null => {
       insertHookMachineStmt.run(machineId);
@@ -283,6 +288,7 @@ export function createDAL(db: Database.Database) {
         | undefined;
       if (!before) {
         insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
+        linkSessions(db, { sessionIds: [sessionId] });
         return null;
       }
       // Sessions moved between machines (e.g. scripts/chq-hop.sh) keep their id; follow them.
@@ -293,6 +299,8 @@ export function createDAL(db: Database.Database) {
       )
         return null;
       moveHookSessionStmt.run(machineId, cwd, cwd, sessionId);
+      clearAutoLinkStmt.run(sessionId);
+      linkSessions(db, { sessionIds: [sessionId] });
       return { movedFrom: before.machine_id };
     },
   );
@@ -375,13 +383,16 @@ export function createDAL(db: Database.Database) {
         session.maxCostUsd ?? null,
         Math.floor(Date.now() / 1000),
       );
+      linkSessions(db, { sessionIds: [session.id] });
     },
 
     /** Upsert one agent-view session (id = claude sessionId). Returns true if new or changed. */
     upsertAgentViewSession(machineId: string, s: AgentViewSessionInfo): boolean {
       const now = Math.floor(Date.now() / 1000);
       ensureMachineStmt.run(machineId, now);
-      return upsertAgentView(machineId, s, now);
+      const changed = upsertAgentView(machineId, s, now);
+      linkSessions(db, { sessionIds: [s.sessionId] });
+      return changed;
     },
 
     /** Mark running agent_view sessions on a machine not in presentIds as completed. Returns ended ids. */
@@ -409,6 +420,7 @@ export function createDAL(db: Database.Database) {
           now,
         );
         changedIds.push(...ended);
+        linkSessions(db, { sessionIds: changedIds });
         return { upserted: sessions.length, ended: ended.length, changedIds };
       })();
     },

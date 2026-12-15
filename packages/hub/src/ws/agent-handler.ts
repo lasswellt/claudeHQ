@@ -16,6 +16,7 @@ import type { AttentionEngine } from '../attention/engine.js';
 import type { ContainerOrchestrator } from '../container-orchestrator.js';
 import { ingestHistory } from '../history-dal.js';
 import { applySnapshot, setProjectRoots } from '../projects-dal.js';
+import { linkSessions } from '../project-links.js';
 
 const PING_INTERVAL_MS = 30000;
 
@@ -232,6 +233,7 @@ export class AgentHandler {
       return;
     }
     applySnapshot(this.db, msg.machineId, msg.projects);
+    linkSessions(this.db, { machineId: msg.machineId });
     this.broadcastToDashboard({ type: 'projects:updated', machineId: msg.machineId });
   }
 
@@ -240,7 +242,10 @@ export class AgentHandler {
     msg: z.infer<typeof agentHistoryIndexSchema>,
   ): void {
     if (!socketMachineId || msg.machineId !== socketMachineId) {
-      this.app.log.warn({ machineId: msg.machineId }, 'agent:history:index from unregistered socket');
+      this.app.log.warn(
+        { machineId: msg.machineId },
+        'agent:history:index from unregistered socket',
+      );
       return;
     }
     ingestHistory(this.db, msg.machineId, msg.sessions);
