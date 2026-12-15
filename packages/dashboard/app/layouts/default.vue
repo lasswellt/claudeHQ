@@ -13,6 +13,7 @@ import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
 import { useAttentionStore } from '../stores/attention';
 import { useSessionsStore } from '../stores/sessions';
 import { useMachinesStore } from '../stores/machines';
+import { useProjectsStore } from '../stores/projects';
 import { useApprovalsStore } from '../stores/approvals';
 import { useActivityStore } from '../stores/activity';
 
@@ -33,6 +34,7 @@ const connection = computed<StripConnection>(() => {
 });
 
 const allNavItems = [
+  { title: 'Projects', to: '/projects' },
   { title: 'Inbox', to: '/inbox' },
   { title: 'Review', to: '/review' },
   { title: 'Overview', to: '/' },
@@ -50,7 +52,7 @@ const allNavItems = [
   { title: 'Help', to: '/help' },
 ];
 
-const bottomNavPaths = ['/inbox', '/review', '/sessions', '/approvals', '/machines'];
+const bottomNavPaths = ['/inbox', '/review', '/sessions', '/approvals', '/projects'];
 
 const features = useFeaturesStore();
 const route = useRoute();
@@ -82,11 +84,13 @@ const offResolved = ws.onMessage('attention:resolved', (msg) => {
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const approvalsStore = useApprovalsStore();
+const projectsStore = useProjectsStore();
 const offSession = ws.onMessage('session:updated', (msg) => {
   sessionsStore.handleWsMessage(msg);
   activity.refresh();
 });
 const offMachine = ws.onMessage('machine:updated', (msg) => machinesStore.handleWsMessage(msg));
+const offProjects = ws.onMessage('projects:updated', () => projectsStore.handleUpdated());
 const offApprovalRequested = ws.onMessage('approval:requested', (msg) =>
   approvalsStore.handleRequested(msg.approval),
 );
@@ -113,6 +117,7 @@ onMounted(() => {
   void attention.fetchItems();
   void sessionsStore.fetchSessions();
   void machinesStore.fetchMachines();
+  void projectsStore.fetchProjects();
 });
 
 onUnmounted(() => {
@@ -120,6 +125,7 @@ onUnmounted(() => {
   offResolved();
   offSession();
   offMachine();
+  offProjects();
   offApprovalRequested();
   offApprovalResolved();
 });
@@ -133,6 +139,12 @@ const navItems = computed(() =>
 
 const commandItems = computed(() => [
   ...navItems.value.map((i) => ({ id: `nav-${i.to}`, label: i.title, hint: i.to, to: i.to })),
+  ...projectsStore.projects.map((p) => ({
+    id: `project-${p.id}`,
+    label: p.name,
+    hint: 'project',
+    to: `/projects/${p.id}`,
+  })),
   ...sessionsStore.sessions.map((s) => ({
     id: `session-${s.id}`,
     label: s.display_name ?? s.prompt.slice(0, 80),
