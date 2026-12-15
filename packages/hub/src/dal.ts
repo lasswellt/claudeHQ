@@ -765,6 +765,7 @@ function parseSessionRow(row: Record<string, unknown>): SessionRecord {
     ...(typeof row.turn_count === 'number' ? { turn_count: row.turn_count } : {}),
     ...(typeof row.compaction_count === 'number' ? { compaction_count: row.compaction_count } : {}),
     ...(typeof row.sort_at === 'number' ? { sort_at: row.sort_at } : {}),
+    ...(typeof row.project_id === 'string' ? { project_id: row.project_id } : {}),
     created_at: row.created_at as number,
   };
 }

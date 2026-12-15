@@ -65,6 +65,8 @@ export const sessionRecordSchema = z.object({
   lineage_via: z.string().optional(),
   discovered_via: z.string().optional(),
   sort_at: z.number().optional(),
+  // Owning project (sessions.project_id); omitted when the session is unassigned
+  project_id: z.string().optional(),
   // Where the session's tmux pane lives, for a local `tmux attach`; null/omitted when unknown
   tmux_target: tmuxTargetSchema.nullable().optional(),
   created_at: z.number(),
