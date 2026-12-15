@@ -9,6 +9,8 @@ import ProjectPicker from '../project/ProjectPicker.vue';
 const props = defineProps<{
   modelValue: boolean;
   machineId?: string;
+  /** Project to preselect when the dialog opens; ignored if it is not in the project list. */
+  initialProjectId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -56,14 +58,22 @@ function reset(): void {
   newMachine.value = props.machineId ?? null;
 }
 
+// Preselect initialProjectId once the project exists, unless the user already picked one.
+function applyInitialProject(): void {
+  const id = props.initialProjectId;
+  if (!props.modelValue || !id || projectId.value) return;
+  if (projectsStore.projects.some((p) => p.id === id)) projectId.value = id;
+}
+
 // Refresh the project list whenever the dialog opens; preselect the machine if given.
 watch(
-  () => [props.modelValue, props.machineId] as const,
+  () => [props.modelValue, props.machineId, props.initialProjectId] as const,
   ([open, id]) => {
     if (open) {
       reset();
       if (id) newMachine.value = id;
-      void projectsStore.fetchProjects();
+      applyInitialProject();
+      void projectsStore.fetchProjects().then(applyInitialProject);
       void projectsStore.refresh();
     }
   },
