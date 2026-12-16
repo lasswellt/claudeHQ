@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { liveSpendSince } from './costs/cost-dal.js';
 
 // Prepared statements are cached per Database instance so they are compiled once
 // rather than on every call to selectMachine / checkBudget.
@@ -7,8 +8,6 @@ interface SchedulerStmts {
   countRunningSessions: Database.Statement;
   countQueueDepth: Database.Statement;
   getBudgetConfig: Database.Statement;
-  sumGlobalDailySpend: Database.Statement;
-  sumMachineDailySpend: Database.Statement;
 }
 
 const stmtCache = new WeakMap<Database.Database, SchedulerStmts>();
@@ -24,12 +23,6 @@ function getStmts(db: Database.Database): SchedulerStmts {
     ),
     countQueueDepth: db.prepare('SELECT COUNT(*) as c FROM queue WHERE machine_id = ?'),
     getBudgetConfig: db.prepare("SELECT * FROM budget_config WHERE id = 'default'"),
-    sumGlobalDailySpend: db.prepare(
-      'SELECT COALESCE(SUM(cost_usd), 0) as total FROM session_costs WHERE created_at >= ?',
-    ),
-    sumMachineDailySpend: db.prepare(
-      'SELECT COALESCE(SUM(sc.cost_usd), 0) as total FROM session_costs sc JOIN sessions s ON sc.session_id = s.id WHERE s.machine_id = ? AND sc.created_at >= ?',
-    ),
   };
   stmtCache.set(db, stmts);
   return stmts;
@@ -109,7 +102,7 @@ export function checkBudget(
   const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000);
 
   // Global daily spend
-  const globalSpent = stmts.sumGlobalDailySpend.get(todayStart) as { total: number };
+  const globalSpent = { total: liveSpendSince(db, todayStart) };
 
   const globalDailyMax = config.global_daily_usd as number | null;
   if (globalDailyMax && globalSpent.total >= globalDailyMax) {
@@ -119,8 +112,7 @@ export function checkBudget(
   // Per-machine daily spend
   let machineSpent = 0;
   if (machineId) {
-    const result = stmts.sumMachineDailySpend.get(machineId, todayStart) as { total: number };
-    machineSpent = result.total;
+    machineSpent = liveSpendSince(db, todayStart, { machineId });
 
     const machineDailyMax = config.per_machine_daily_usd as number | null;
     if (machineDailyMax && machineSpent >= machineDailyMax) {

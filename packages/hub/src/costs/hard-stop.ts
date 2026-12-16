@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { liveSpendSince } from './cost-dal.js';
 
 /**
  * CAP-071 / story 015-004: monthly hard-stop check.
@@ -45,11 +46,7 @@ export function checkHardStop(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) / 1000,
   );
 
-  const row = db
-    .prepare(
-      'SELECT COALESCE(SUM(cost_usd), 0) AS total FROM session_costs WHERE created_at >= ?',
-    )
-    .get(monthStartUtc) as { total: number };
+  const row = { total: liveSpendSince(db, monthStartUtc) };
 
   const monthlyLimit = dailyMax * 30;
   if (row.total >= monthlyLimit) {

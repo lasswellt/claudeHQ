@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { FastifyBaseLogger } from 'fastify';
+import { liveSpendSince } from '../costs/cost-dal.js';
 
 /**
  * CAP-011 / story 014-004: timeout + cost enforcement sweeper.
@@ -69,21 +70,33 @@ export function detectViolations(db: Database.Database): EnforcementViolation[] 
     timeout_seconds: number;
   }>;
 
-  // Cost violations: session_costs SUM > sessions.max_cost_usd.
-  const overBudget = db
+  // Cost violations: live spend > sessions.max_cost_usd. Spend is the live (OTel) ledger joined
+  // via claude_session_id; backfilled transcript cost never counts. A session without a
+  // claude_session_id yet falls back to its non-transcript session_costs rollup.
+  const capped = db
     .prepare(
-      `SELECT s.id, s.machine_id, s.max_cost_usd,
-              COALESCE((SELECT SUM(cost_usd) FROM session_costs sc WHERE sc.session_id = s.id), 0) AS spent
-       FROM sessions s
-       WHERE s.status = 'running'
-         AND s.max_cost_usd IS NOT NULL`,
+      `SELECT id, machine_id, max_cost_usd, claude_session_id
+       FROM sessions
+       WHERE status = 'running'
+         AND max_cost_usd IS NOT NULL`,
     )
     .all() as Array<{
     id: string;
     machine_id: string;
     max_cost_usd: number;
-    spent: number;
+    claude_session_id: string | null;
   }>;
+  const rollup = db.prepare(
+    "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM session_costs WHERE session_id = ? AND source != 'transcript'",
+  );
+  const overBudget = capped.map((r) => ({
+    id: r.id,
+    machine_id: r.machine_id,
+    max_cost_usd: r.max_cost_usd,
+    spent: r.claude_session_id
+      ? liveSpendSince(db, 0, { claudeSessionId: r.claude_session_id })
+      : (rollup.get(r.id) as { total: number }).total,
+  }));
 
   const violations: EnforcementViolation[] = [];
 
