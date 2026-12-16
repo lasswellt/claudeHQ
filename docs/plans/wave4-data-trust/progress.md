@@ -37,3 +37,7 @@ Ruling: T-030 ?message deep link folded into T-029 notes + 1 check; parseSnippet
 ## 2026-12-16T01:56:36Z build wave 9 3/3 done (T-029 dd66b11, T-032 f9b829b+90f0900, T-033 1844017)
 Ruling: T-033 added metric column to cost_ledger unique key so OTel token types in one interval do not collide; accepted Tier 2 (T-033, round 1)
 Ruling: T-029 deep link pages forward until the target loads (no 'around' route); accepted for now (T-029, round 1)
+## 2026-12-16T01:56:36Z build wave 10 start: T-034 T-035 T-036
+## 2026-12-16T01:58:06Z build wave 10 3/3 done (T-034 b15a955, T-035 13012f3, T-036 7255183)
+Ruling: T-034 removed history-dal test assertion 'no session_costs after ingest'; spec now records transcript cost, so the assertion was contradicted, not weakened (T-034, round 1)
+Ruling: T-036 per-session cap falls back to non-transcript session_costs when claude_session_id is unknown; accepted Tier 2 (T-036, round 1)

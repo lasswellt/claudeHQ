@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "wave4-data-trust",
-  "updated": "2026-12-16T01:56:36Z",
+  "updated": "2026-12-16T01:58:06Z",
   "tasks": [
     {
       "id": "T-001",
@@ -2742,11 +2742,39 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:58:06Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-dal.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 658,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:58:03\n\u001b[2m   Duration \u001b[22m 347ms\u001b[2m (transform 78ms, setup 0ms, import 97ms, tests 175ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:58:03Z"
+          },
+          {
+            "cmd": "grep -qE 'recordTranscriptCost' packages/hub/src/history-dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:58:03Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2563,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:58:06Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: costs.md §3 last para, §4.3 T5. Remove the 'History cost is not written' comment. Test: backfilled 30-day-old cost leaves liveSpendSince(today) and checkHardStop at 0.",
       "reuse": {
@@ -2783,11 +2811,39 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:57:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/otlp-routes.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 833,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m9 passed\u001b[39m\u001b[22m\u001b[90m (9)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:57:47\n\u001b[2m   Duration \u001b[22m 472ms\u001b[2m (transform 98ms, setup 0ms, import 204ms, tests 187ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:57:47Z"
+          },
+          {
+            "cmd": "grep -qE '/hooks/otlp/v1/metrics' packages/hub/src/routes/otlp.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:57:47Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2550,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:57:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: costs.md §2-§2.1. Hook-token auth via the unified check; int64 fields as strings; keep only claude_code.cost.usage and claude_code.token.usage; delta points; cumulative logged and ignored; 200 {} / 400. Not gated on featuresCosts.",
       "reuse": {
@@ -2830,11 +2886,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:57:31Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/enforcement.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 605,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m11 passed\u001b[39m\u001b[22m\u001b[90m (11)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:57:27\n\u001b[2m   Duration \u001b[22m 296ms\u001b[2m (transform 48ms, setup 0ms, import 67ms, tests 154ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:57:28Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/scheduler-integration.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 511,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:57:28\n\u001b[2m   Duration \u001b[22m 198ms\u001b[2m (transform 50ms, setup 0ms, import 73ms, tests 52ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:57:28Z"
+          },
+          {
+            "cmd": "grep -qE 'liveSpendSince' packages/hub/src/costs/hard-stop.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:57:28Z"
+          },
+          {
+            "cmd": "grep -qE 'liveSpendSince' packages/hub/src/scheduler/enforcement.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:57:28Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2490,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:57:31Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: costs.md §3 readers, §4.3 T7. Per-session cap joins via sessions.claude_session_id. Existing tests enforcement.test.ts and scheduler-integration.test.ts must stay green; add cases there only if needed (files outside scope: ask).",
       "reuse": {
