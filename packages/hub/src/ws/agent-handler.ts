@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
@@ -6,7 +7,9 @@ import {
   MIN_AGENT_PROTOCOL,
   PROTOCOL_VERSION,
   BUILD_ID_ENV,
+  HISTORY_CONTENT_CAPABILITY,
   agentToHubSchema,
+  type agentHistoryContentSchema,
   type agentHistoryIndexSchema,
   type agentProjectsSchema,
   type agentSessionsSnapshotSchema,
@@ -18,12 +21,26 @@ import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
 import type { AttentionEngine } from '../attention/engine.js';
 import type { ContainerOrchestrator } from '../container-orchestrator.js';
-import { ingestHistory } from '../history-dal.js';
+import { computeHistoryWants, ingestHistory, type HistoryWant } from '../history-dal.js';
+import { applyContentChunk, getIndexedOffset, resetContent } from '../history-content-dal.js';
 import { applySnapshot, setProjectRoots } from '../projects-dal.js';
 import { linkSessions } from '../project-links.js';
 import { hasActiveCredentials } from '../machine-auth.js';
 
 const PING_INTERVAL_MS = 30000;
+/** A history pull with no chunk for this long is requeued. */
+const HISTORY_WANT_TIMEOUT_MS = 30000;
+/** A want is requeued at most this many times before it is dropped until the next index. */
+const HISTORY_WANT_MAX_ATTEMPTS = 3;
+
+interface HistoryPull {
+  queue: Array<HistoryWant & { attempts: number }>;
+  inflight: {
+    want: HistoryWant & { attempts: number };
+    requestId: string;
+    timer: ReturnType<typeof setTimeout>;
+  } | null;
+}
 
 export class AgentHandler {
   private agents = new Map<string, WebSocket>();
@@ -46,6 +63,10 @@ export class AgentHandler {
   private emptySnapshots = new Map<string, number>();
   /** Capabilities each live socket announced at register; dropped on close (not persisted). */
   private capabilities = new WeakMap<WebSocket, Set<string>>();
+  /** Sockets that authenticated with a per-machine credential (content is pulled only from these). */
+  private enrolledSockets = new WeakSet<WebSocket>();
+  /** Per-machine FIFO of history pulls with at most one want in flight. */
+  private historyPulls = new Map<string, HistoryPull>();
 
   constructor(app: FastifyInstance, dal: DAL, db: Database.Database, recordingsPath: string) {
     this.app = app;
@@ -146,6 +167,9 @@ export class AgentHandler {
           case 'agent:history:index':
             this.handleHistoryIndex(machineId, msg);
             break;
+          case 'agent:history:content':
+            this.handleHistoryContent(machineId, msg);
+            break;
           case 'agent:session:facts':
             this.handleSessionFacts(machineId, msg);
             break;
@@ -224,6 +248,7 @@ export class AgentHandler {
     socket.on('close', () => {
       clearInterval(pingTimer);
       this.capabilities.delete(socket);
+      if (machineId && this.agents.get(machineId) === socket) this.clearHistoryPull(machineId);
       if (machineId) {
         // A newer socket may have re-registered this machine; only evict our own.
         if (this.agents.get(machineId) !== socket) return;
@@ -301,6 +326,135 @@ export class AgentHandler {
       return;
     }
     ingestHistory(this.db, msg.machineId, msg.sessions);
+    this.enqueueHistoryWants(
+      msg.machineId,
+      computeHistoryWants(this.db, msg.machineId, msg.sessions),
+    );
+  }
+
+  private clearHistoryPull(machineId: string): void {
+    const pull = this.historyPulls.get(machineId);
+    if (pull?.inflight) clearTimeout(pull.inflight.timer);
+    this.historyPulls.delete(machineId);
+  }
+
+  /** Content is pulled only over a credential-bound socket that announced `history-content`. */
+  private canPullHistory(machineId: string): boolean {
+    const socket = this.agents.get(machineId);
+    return (
+      socket !== undefined &&
+      this.enrolledSockets.has(socket) &&
+      this.hasCapability(machineId, HISTORY_CONTENT_CAPABILITY)
+    );
+  }
+
+  private enqueueHistoryWants(machineId: string, wants: HistoryWant[]): void {
+    if (wants.length === 0 || !this.canPullHistory(machineId)) return;
+    let pull = this.historyPulls.get(machineId);
+    if (!pull) {
+      pull = { queue: [], inflight: null };
+      this.historyPulls.set(machineId, pull);
+    }
+    for (const w of wants) {
+      const queued = pull.queue.find((q) => q.sessionId === w.sessionId);
+      if (queued) {
+        Object.assign(queued, w);
+      } else if (pull.inflight?.want.sessionId !== w.sessionId) {
+        pull.queue.push({ ...w, attempts: 0 });
+      }
+    }
+    this.pumpHistory(machineId);
+  }
+
+  /** Sends the next queued want when none is in flight. */
+  private pumpHistory(machineId: string): void {
+    const pull = this.historyPulls.get(machineId);
+    if (!pull || pull.inflight) return;
+    while (pull.queue.length > 0) {
+      const want = pull.queue.shift();
+      if (!want) break;
+      if (want.reset && !resetContent(this.db, machineId, want.sessionId)) continue;
+      const requestId = randomUUID();
+      const sent = this.sendToAgentIfCapable(machineId, HISTORY_CONTENT_CAPABILITY, {
+        type: 'hub:history:want',
+        requestId,
+        sessionId: want.sessionId,
+        path: want.path,
+        fromOffset: want.reset ? 0 : want.fromOffset,
+        reset: want.reset,
+      });
+      if (sent !== 'sent') {
+        this.clearHistoryPull(machineId);
+        return;
+      }
+      pull.inflight = {
+        want,
+        requestId,
+        timer: setTimeout(
+          () => this.onHistoryTimeout(machineId, requestId),
+          HISTORY_WANT_TIMEOUT_MS,
+        ),
+      };
+      return;
+    }
+  }
+
+  private onHistoryTimeout(machineId: string, requestId: string): void {
+    const pull = this.historyPulls.get(machineId);
+    if (pull?.inflight?.requestId !== requestId) return;
+    const { want } = pull.inflight;
+    pull.inflight = null;
+    want.attempts += 1;
+    this.app.log.warn(
+      { machineId, sessionId: want.sessionId, attempts: want.attempts },
+      'history content pull timed out',
+    );
+    if (want.attempts < HISTORY_WANT_MAX_ATTEMPTS) pull.queue.push(want);
+    this.pumpHistory(machineId);
+  }
+
+  private handleHistoryContent(
+    socketMachineId: string | null,
+    msg: z.infer<typeof agentHistoryContentSchema>,
+  ): void {
+    if (!socketMachineId || msg.machineId !== socketMachineId) {
+      this.app.log.warn(
+        { machineId: msg.machineId },
+        'agent:history:content from unregistered socket',
+      );
+      return;
+    }
+    const pull = this.historyPulls.get(socketMachineId);
+    const inflight = pull?.inflight;
+    if (!pull || !inflight || inflight.requestId !== msg.requestId) {
+      this.app.log.debug(
+        { machineId: socketMachineId },
+        'agent:history:content for no pending want',
+      );
+      return;
+    }
+    if (inflight.want.sessionId !== msg.sessionId) return;
+    const result = applyContentChunk(this.db, socketMachineId, msg);
+    this.sendToAgent(socketMachineId, {
+      type: 'hub:history:ack',
+      requestId: msg.requestId,
+      sessionId: msg.sessionId,
+      offset: result.offset,
+    });
+    clearTimeout(inflight.timer);
+    // Done on eof, or when the hub has no row for the session (nothing to resume from).
+    const rowMissing =
+      !result.applied && getIndexedOffset(this.db, socketMachineId, msg.sessionId) === null;
+    if ((result.applied && msg.eof) || rowMissing) {
+      pull.inflight = null;
+      this.pumpHistory(socketMachineId);
+      return;
+    }
+    // More chunks to come (or the agent restarts from the acked offset): keep the want in flight.
+    inflight.timer = setTimeout(
+      () => this.onHistoryTimeout(socketMachineId, inflight.requestId),
+      HISTORY_WANT_TIMEOUT_MS,
+    );
   }
 
   private handleRegister(
@@ -346,6 +500,8 @@ export class AgentHandler {
     this.db.prepare('UPDATE machines SET last_auth = ? WHERE id = ?').run(authKind, msg.machineId);
 
     this.capabilities.set(socket, new Set(msg.capabilities ?? []));
+    if (authKind === 'enrolled') this.enrolledSockets.add(socket);
+    this.clearHistoryPull(msg.machineId);
     // Old agents cannot parse hub:welcome, so only agents reporting protocol >= 2 get it.
     if (protocolVersion >= 2) {
       const hubBuildId = process.env[BUILD_ID_ENV];
@@ -534,7 +690,10 @@ export class AgentHandler {
     msg: z.infer<typeof agentSessionsSnapshotSchema>,
   ): void {
     if (!socketMachineId || socketMachineId !== msg.machineId) {
-      this.app.log.debug({ machineId: msg.machineId }, 'Sessions snapshot from unregistered socket dropped');
+      this.app.log.debug(
+        { machineId: msg.machineId },
+        'Sessions snapshot from unregistered socket dropped',
+      );
       return;
     }
     if (!this.hasCapability(socketMachineId, 'resync')) return;
@@ -739,5 +898,6 @@ export class AgentHandler {
       clearTimeout(timer);
     }
     this.offlineTimers.clear();
+    for (const machineId of [...this.historyPulls.keys()]) this.clearHistoryPull(machineId);
   }
 }

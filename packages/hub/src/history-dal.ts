@@ -131,3 +131,52 @@ export function ingestHistory(
   run();
   linkSessions(db, { sessionIds: touchedIds });
 }
+
+/** One transcript the hub wants pulled from an agent. */
+export interface HistoryWant {
+  sessionId: string;
+  path: string;
+  fromOffset: number;
+  /** The file's head changed since the stored copy: drop it and pull from byte 0. */
+  reset: boolean;
+}
+
+interface TranscriptState {
+  indexed_offset: number;
+  head_hash: string | null;
+}
+
+/**
+ * Which of the just-ingested summaries need content pulled. Call after `ingestHistory` so the
+ * session_transcripts row exists. A file wants a pull when its size exceeds the stored offset, or
+ * (with a stored head hash) when its head hash changed, which means a reset from 0. `sdk-cli`
+ * sessions are skipped, as are summaries from a hub that cannot apply chunks yet (no row).
+ */
+export function computeHistoryWants(
+  db: Database.Database,
+  machineId: string,
+  summaries: HistorySummary[],
+): HistoryWant[] {
+  const find = db.prepare(
+    'SELECT indexed_offset, head_hash FROM session_transcripts WHERE machine_id = ? AND session_id = ?',
+  );
+  const wants: HistoryWant[] = [];
+  for (const s of summaries) {
+    if (s.entrypoint === 'sdk-cli') continue;
+    const state = find.get(machineId, s.sessionId) as TranscriptState | undefined;
+    if (state === undefined) continue;
+    const changed =
+      state.head_hash !== null && s.headHash !== undefined && s.headHash !== state.head_hash;
+    if (changed) {
+      wants.push({ sessionId: s.sessionId, path: s.path, fromOffset: 0, reset: true });
+    } else if (s.sizeBytes > state.indexed_offset) {
+      wants.push({
+        sessionId: s.sessionId,
+        path: s.path,
+        fromOffset: state.indexed_offset,
+        reset: false,
+      });
+    }
+  }
+  return wants;
+}
