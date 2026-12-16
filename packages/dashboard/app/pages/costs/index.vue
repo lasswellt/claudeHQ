@@ -4,17 +4,27 @@ import { ref, onMounted } from 'vue';
 definePageMeta({ layout: 'default' });
 
 interface CostSummary {
-  today: { cost: number; tokens: number };
-  week: { cost: number };
-  month: { cost: number };
+  today: { cost: number; tokens: number; live: number; transcript: number };
+  week: { cost: number; live: number; transcript: number };
+  month: { cost: number; live: number; transcript: number };
+}
+
+interface ProjectCost {
+  project_id: string | null;
+  project_name: string;
+  total_cost: number;
+  live_cost: number;
+  transcript_cost: number;
+  session_count: number;
 }
 
 interface CostByEntity { repo_id?: string; repo_name?: string; machine_id?: string; machine_name?: string; total_cost: number; session_count: number }
-interface DailyCost { day: string; cost: number; tokens: number }
+interface DailyCost { day: string; cost: number; live_cost: number; transcript_cost: number; tokens: number }
 
 const summary = ref<CostSummary | null>(null);
 const byRepo = ref<CostByEntity[]>([]);
 const byMachine = ref<CostByEntity[]>([]);
+const byProject = ref<ProjectCost[]>([]);
 const daily = ref<DailyCost[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
@@ -28,15 +38,17 @@ async function fetchCosts(): Promise<void> {
       if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
       return res.json();
     };
-    const [s, r, m, d] = await Promise.all([
+    const [s, r, m, p, d] = await Promise.all([
       fetchJson('/api/costs/summary'),
       fetchJson('/api/costs/by-repo'),
       fetchJson('/api/costs/by-machine'),
+      fetchJson('/api/costs/by-project'),
       fetchJson('/api/costs/daily'),
     ]);
     summary.value = s as CostSummary;
     byRepo.value = r as CostByEntity[];
     byMachine.value = m as CostByEntity[];
+    byProject.value = p as ProjectCost[];
     daily.value = d as DailyCost[];
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Failed to load cost data';
@@ -97,7 +109,10 @@ function exportCsv(): void {
               <v-card-title class="text-h4">{{ formatUsd(summary.today.cost) }}</v-card-title>
               <v-card-subtitle>Today</v-card-subtitle>
             </v-card-item>
-            <v-card-text class="text-caption">{{ formatTokens(summary.today.tokens) }} tokens</v-card-text>
+            <v-card-text class="text-caption">
+              Live {{ formatUsd(summary.today.live) }} · From transcript {{ formatUsd(summary.today.transcript) }}
+              · {{ formatTokens(summary.today.tokens) }} tokens
+            </v-card-text>
           </v-card>
         </v-col>
         <v-col cols="12" sm="4">
@@ -106,6 +121,9 @@ function exportCsv(): void {
               <v-card-title class="text-h4">{{ formatUsd(summary.week.cost) }}</v-card-title>
               <v-card-subtitle>This Week</v-card-subtitle>
             </v-card-item>
+            <v-card-text class="text-caption">
+              Live {{ formatUsd(summary.week.live) }} · From transcript {{ formatUsd(summary.week.transcript) }}
+            </v-card-text>
           </v-card>
         </v-col>
         <v-col cols="12" sm="4">
@@ -114,6 +132,9 @@ function exportCsv(): void {
               <v-card-title class="text-h4">{{ formatUsd(summary.month.cost) }}</v-card-title>
               <v-card-subtitle>This Month</v-card-subtitle>
             </v-card-item>
+            <v-card-text class="text-caption">
+              Live {{ formatUsd(summary.month.live) }} · From transcript {{ formatUsd(summary.month.transcript) }}
+            </v-card-text>
           </v-card>
         </v-col>
       </v-row>
@@ -146,6 +167,48 @@ function exportCsv(): void {
                   <v-list-item-title>{{ item.machine_name || 'Unknown' }}</v-list-item-title>
                   <template #append>
                     <span class="font-weight-bold">{{ formatUsd(item.total_cost) }}</span>
+                  </template>
+                </v-list-item>
+              </v-list>
+              <div v-else class="text-medium-emphasis">No cost data yet.</div>
+            </v-card-text>
+          </v-card>
+        </v-col>
+      </v-row>
+
+      <v-row class="mt-2">
+        <v-col cols="12" md="6">
+          <v-card>
+            <v-card-title>Cost by Project</v-card-title>
+            <v-card-text>
+              <v-list v-if="byProject.length > 0" density="compact">
+                <v-list-item v-for="item in byProject" :key="item.project_id ?? 'unassigned'">
+                  <v-list-item-title>{{ item.project_name }}</v-list-item-title>
+                  <v-list-item-subtitle>
+                    Live {{ formatUsd(item.live_cost) }} · From transcript {{ formatUsd(item.transcript_cost) }}
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <span class="font-weight-bold">{{ formatUsd(item.total_cost) }}</span>
+                    <span class="text-caption text-medium-emphasis ml-2">({{ item.session_count }} sessions)</span>
+                  </template>
+                </v-list-item>
+              </v-list>
+              <div v-else class="text-medium-emphasis">No cost data yet.</div>
+            </v-card-text>
+          </v-card>
+        </v-col>
+        <v-col cols="12" md="6">
+          <v-card>
+            <v-card-title>Daily Spend (by when it happened)</v-card-title>
+            <v-card-text>
+              <v-list v-if="daily.length > 0" density="compact">
+                <v-list-item v-for="item in daily" :key="item.day">
+                  <v-list-item-title>{{ item.day }}</v-list-item-title>
+                  <v-list-item-subtitle>
+                    Live {{ formatUsd(item.live_cost) }} · From transcript {{ formatUsd(item.transcript_cost) }}
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <span class="font-weight-bold">{{ formatUsd(item.cost) }}</span>
                   </template>
                 </v-list-item>
               </v-list>
