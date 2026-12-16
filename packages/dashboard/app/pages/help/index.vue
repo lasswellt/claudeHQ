@@ -183,7 +183,7 @@ const allSections: HelpSection[] = [
       },
       {
         q: 'How do I forget a conversation?',
-        a: 'Forgetting deletes the stored text of one session and removes it from search. The session record, its summary and its cost stay. It is recorded in the audit log, and the session is marked pruned so it is not pulled again. Call `DELETE /api/sessions/:id/messages`; the dashboard has no button for it yet.',
+        a: 'Forgetting deletes the stored text of one session and removes it from search. The session record, its summary and its cost stay. It is recorded in the audit log, and the session is marked pruned so it is not pulled again. Use Forget in the Conversation panel of the session (it asks first), or call `DELETE /api/sessions/:id/messages`.',
       },
     ],
   },

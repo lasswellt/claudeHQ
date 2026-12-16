@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import type { TranscriptMessage } from '@chq/shared/browser';
 import ConsoleConversation from '../console/Conversation.vue';
+import ConsoleConfirmStrip from '../console/ConfirmStrip.vue';
 import { useConversationStore } from '../../stores/conversation';
 import { useMachinesStore } from '../../stores/machines';
 import { useSessionsStore } from '../../stores/sessions';
@@ -50,6 +51,16 @@ const canTail = computed(() => {
 const storedMode = computed(
   () => conv.sessionId === props.sessionId && conv.loaded && conv.contentState !== 'none',
 );
+/** Stored content can be deleted from the hub; offered only while some is stored. */
+const canForget = computed(() => storedMode.value && conv.contentState !== 'pruned');
+const confirmingForget = ref(false);
+const forgetting = ref(false);
+async function forget(): Promise<void> {
+  forgetting.value = true;
+  const ok = await conv.forgetContent();
+  forgetting.value = false;
+  if (ok) confirmingForget.value = false;
+}
 const offlineEmpty = computed(
   () =>
     conv.sessionId === props.sessionId &&
@@ -256,7 +267,25 @@ defineExpose({ refresh });
       >
         Refresh
       </button>
+      <button
+        v-if="canForget && !confirmingForget"
+        type="button"
+        class="conversation-panel__btn"
+        aria-label="Forget stored conversation"
+        @click="confirmingForget = true"
+      >
+        Forget
+      </button>
     </div>
+    <ConsoleConfirmStrip
+      v-if="confirmingForget"
+      message="Delete this session's stored conversation from the hub? The transcript on the machine is not touched, and it will not be pulled again."
+      cancel-label="Keep"
+      confirm-label="Forget"
+      :busy="forgetting"
+      @cancel="confirmingForget = false"
+      @confirm="forget"
+    />
     <div ref="scrollRef" class="conversation-panel__scroll" @scroll.passive="onScroll">
       <ConsoleConversation
         :messages="messages"
