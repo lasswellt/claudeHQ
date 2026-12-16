@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo, type HistorySummary } from '@chq/shared';
+import { PROTOCOL_VERSION, type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo, type HistorySummary } from '@chq/shared';
 import { PtyPool } from './pty-pool.js';
 import { AttachPool, isWithinRoot, type AttachOptions, type DetachReason } from './attach-pool.js';
 import {
@@ -32,7 +32,7 @@ import { planTmuxAttach, fitOwnClient, reconcileSharedSize, type FitDeps, checkP
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { resumeSession, defaultResumeDeps } from './resume.js';
 import { readTranscript, readTranscriptLaunchCwd, type TranscriptMessage } from './transcript.js';
-import { WsClient } from './ws-client.js';
+import { WsClient, readPackageVersion, readBuildId } from './ws-client.js';
 import { ProjectSync } from './project-sync.js';
 import { HistoryScanner } from './history-scanner.js';
 import { readStartFacts, readEndDiff } from './session-facts.js';
@@ -207,7 +207,9 @@ export class Daemon {
       url: config.hubUrl,
       machineId: config.machineId,
       agentToken: process.env.CHQ_AGENT_TOKEN,
-      version: '0.1.0',
+      version: readPackageVersion(),
+      buildId: readBuildId(),
+      arch: os.arch(),
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
       sshHost: config.sshHost ?? os.hostname(),
@@ -387,6 +389,22 @@ export class Daemon {
     });
 
     // Heartbeat handler
+    // Unparseable hub messages were dropped silently; warn at most once a minute.
+    let lastParseWarnAt = 0;
+    let suppressedParseErrors = 0;
+    this.wsClient.on('parseError', (err: unknown) => {
+      const now = Date.now();
+      if (now - lastParseWarnAt < 60_000) {
+        suppressedParseErrors++;
+        return;
+      }
+      log.warn(
+        { err: err instanceof Error ? err.message : String(err), suppressed: suppressedParseErrors },
+        'Dropped hub message that failed to parse (hub newer than this agent?)',
+      );
+      lastParseWarnAt = now;
+      suppressedParseErrors = 0;
+    });
     this.wsClient.on('heartbeatTick', () => {
       const health = getSystemHealth();
       this.wsClient.sendHeartbeat(health.cpuPercent, health.memPercent, this.pool.activeCount);
@@ -446,6 +464,18 @@ export class Daemon {
 
   private handleHubMessage(msg: HubToAgentMessage): void {
     switch (msg.type) {
+      case 'hub:welcome':
+        log.info(
+          { hubProtocol: msg.protocolVersion, hubBuildId: msg.hubBuildId, agentProtocol: PROTOCOL_VERSION },
+          'Connected to hub',
+        );
+        if (msg.protocolVersion < PROTOCOL_VERSION) {
+          log.warn(
+            { hubProtocol: msg.protocolVersion, agentProtocol: PROTOCOL_VERSION },
+            'Hub protocol is older than this agent; some features may be unavailable until the hub is updated',
+          );
+        }
+        break;
       case 'hub:session:start':
         this.handleSessionStart(msg);
         break;

@@ -1,6 +1,8 @@
 import WebSocket from 'ws';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import {
+  PROTOCOL_VERSION,
   type AgentToHubMessage,
   type HubToAgentMessage,
   hubToAgentSchema,
@@ -14,6 +16,10 @@ export interface WsClientOptions {
   version: string;
   maxSessions: number;
   os: string;
+  /** Git sha the agent was built from; omitted from the register message when absent. */
+  buildId?: string;
+  /** CPU architecture (process.arch); omitted when absent. */
+  arch?: string;
   heartbeatIntervalMs?: number;
   agentToken?: string;
   sshHost?: string;
@@ -25,8 +31,44 @@ export interface WsClientOptions {
 /** Same shape the hub accepts for `sshHost` in agent:register (see agentRegisterSchema). */
 const SSH_HOST_PATTERN = /^[A-Za-z0-9._@-]{1,128}$/;
 
+/** Reads a UTF-8 file; injectable so tests need no files on disk. */
+export type ReadTextFile = (url: URL) => string;
+
+const readUtf8: ReadTextFile = (url) => readFileSync(url, 'utf8');
+
+function readJsonString(read: ReadTextFile, file: string, key: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(read(new URL(file, import.meta.url)));
+    if (typeof parsed === 'object' && parsed !== null) {
+      const value = (parsed as Record<string, unknown>)[key];
+      if (typeof value === 'string' && value.length > 0) return value;
+    }
+  } catch {
+    // missing or unreadable file: caller falls back
+  }
+  return undefined;
+}
+
+/** The agent package version from package.json (one level above both src/ and dist/). */
+export function readPackageVersion(read: ReadTextFile = readUtf8): string {
+  return readJsonString(read, '../package.json', 'version') ?? 'unknown';
+}
+
+/** Build id: CHQ_BUILD_ID env, else dist/build-info.json `buildId`, else 'unknown'. */
+export function readBuildId(
+  env: Record<string, string | undefined> = process.env,
+  read: ReadTextFile = readUtf8,
+): string {
+  const fromEnv = env.CHQ_BUILD_ID?.trim();
+  if (fromEnv) return fromEnv;
+  return readJsonString(read, '../dist/build-info.json', 'buildId') ?? 'unknown';
+}
+
 export function buildRegisterMessage(
-  opts: Pick<WsClientOptions, 'machineId' | 'version' | 'maxSessions' | 'os' | 'sshHost' | 'projectRoots'>,
+  opts: Pick<
+    WsClientOptions,
+    'machineId' | 'version' | 'maxSessions' | 'os' | 'sshHost' | 'projectRoots' | 'buildId' | 'arch'
+  >,
 ): Extract<AgentToHubMessage, { type: 'agent:register' }> {
   return {
     type: 'agent:register',
@@ -35,6 +77,9 @@ export function buildRegisterMessage(
     maxSessions: opts.maxSessions,
     os: opts.os,
     capabilities: ['projects', 'history', 'resume'],
+    protocolVersion: PROTOCOL_VERSION,
+    ...(opts.buildId ? { buildId: opts.buildId.slice(0, 64) } : {}),
+    ...(opts.arch ? { arch: opts.arch.slice(0, 32) } : {}),
     ...(opts.projectRoots && opts.projectRoots.length > 0 ? { projectRoots: opts.projectRoots } : {}),
     // An ssh host the protocol would reject (odd hostname characters) is left out, so registration still succeeds.
     ...(opts.sshHost && SSH_HOST_PATTERN.test(opts.sshHost) ? { sshHost: opts.sshHost } : {}),

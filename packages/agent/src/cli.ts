@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { agentConfigSchema, loadConfig } from '@chq/shared';
 import { Daemon } from './daemon.js';
+import { readPackageVersion } from './ws-client.js';
 import path from 'node:path';
 import os from 'node:os';
 
@@ -11,7 +12,7 @@ const program = new Command();
 program
   .name('chq')
   .description('Claude HQ Agent — manage Claude Code sessions across machines')
-  .version('0.1.0');
+  .version(readPackageVersion());
 
 // chq agent start
 const agentCmd = program.command('agent').description('Agent daemon management');
