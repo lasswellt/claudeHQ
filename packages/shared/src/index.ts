@@ -134,7 +134,19 @@ export {
   type HubProjectsRefreshMessage,
   projectsUpdatedSchema,
   type ProjectsUpdatedMessage,
+  agentSessionsSnapshotSchema,
+  type AgentSessionsSnapshotMessage,
+  hubWelcomeSchema,
+  type HubWelcomeMessage,
 } from './protocol.js';
+
+export {
+  PROTOCOL_VERSION,
+  MIN_AGENT_PROTOCOL,
+  AGENT_CAPABILITIES,
+  type AgentCapability,
+  BUILD_ID_ENV,
+} from './version.js';
 
 // Config
 export {

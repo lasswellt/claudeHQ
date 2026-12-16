@@ -46,6 +46,12 @@ export const agentRegisterSchema = z.object({
   capabilities: z.array(z.string().max(64)).max(64).optional(),
   /** Folders the agent scans for projects; absent on old agents. */
   projectRoots: z.array(z.string().max(1024)).max(50).optional(),
+  /** Wire protocol version; absent on old agents (treated as 1). A bad value is ignored. */
+  protocolVersion: z.number().int().min(1).max(1000).optional().catch(undefined),
+  /** Git sha the agent was built from. A bad value is ignored. */
+  buildId: z.string().max(64).optional().catch(undefined),
+  /** CPU architecture of the agent host (process.arch). A bad value is ignored. */
+  arch: z.string().max(32).optional().catch(undefined),
 });
 
 export const agentHeartbeatSchema = z.object({
@@ -514,6 +520,32 @@ export const agentHistoryIndexSchema = z.object({
 });
 export type AgentHistoryIndexMessage = z.infer<typeof agentHistoryIndexSchema>;
 
+export const agentSessionsSnapshotSchema = z.object({
+  type: z.literal('agent:sessions:snapshot'),
+  machineId: z.string(),
+  at: z.number(),
+  sessions: z
+    .array(
+      z.object({
+        sessionId: z.string().max(128),
+        state: z.enum(['running', 'exited']),
+        pid: z.number().int().optional(),
+        claudeSessionId: z.string().max(128).nullable().optional(),
+        exitCode: z.number().int().optional(),
+      }),
+    )
+    .max(500),
+});
+export type AgentSessionsSnapshotMessage = z.infer<typeof agentSessionsSnapshotSchema>;
+
+export const hubWelcomeSchema = z.object({
+  type: z.literal('hub:welcome'),
+  protocolVersion: z.number().int(),
+  minAgentProtocol: z.number().int(),
+  hubBuildId: z.string().max(64).optional(),
+});
+export type HubWelcomeMessage = z.infer<typeof hubWelcomeSchema>;
+
 export const agentToHubSchema = z.discriminatedUnion('type', [
   agentRegisterSchema,
   agentHeartbeatSchema,
@@ -547,6 +579,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentSessionFactsSchema,
   agentProjectsSchema,
   agentHistoryIndexSchema,
+  agentSessionsSnapshotSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 
@@ -626,6 +659,7 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubSessionFitSchema,
   hubSessionFlowSchema,
   hubProjectsRefreshSchema,
+  hubWelcomeSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;
 
