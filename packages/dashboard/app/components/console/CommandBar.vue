@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, onUnmounted } from 'vue';
+import { parseSnippet } from '../../stores/history';
+import type { ContentHit, SnippetPart } from '../../stores/history';
 
 interface CommandItem {
   id: string;
   label: string;
   hint?: string;
   to: string;
+  snippet?: SnippetPart[];
 }
+
+// A leading "?" searches conversation text instead of filtering pages.
+const SEARCH_PREFIX = '?';
+const SEARCH_DEBOUNCE_MS = 250;
 
 const MAX_RESULTS = 8;
 
@@ -21,7 +28,87 @@ const activeIndex = ref(0);
 const input = ref<HTMLInputElement | null>(null);
 let previous: HTMLElement | null = null;
 
+const contentMode = computed<boolean>(() => query.value.startsWith(SEARCH_PREFIX));
+const contentTerm = computed<string>(() => query.value.slice(SEARCH_PREFIX.length).trim());
+const contentItems = ref<CommandItem[]>([]);
+const contentLoading = ref(false);
+const contentError = ref<string | null>(null);
+let contentTimer: ReturnType<typeof setTimeout> | null = null;
+let contentGen = 0;
+
+function hitLabel(h: ContentHit): string {
+  const title = (h as ContentHit & { title?: string }).title;
+  return title || h.display_name || h.prompt || h.id;
+}
+
+async function searchContent(term: string, gen: number): Promise<void> {
+  try {
+    const res = await fetch(`/api/history/search?${new URLSearchParams({ q: term }).toString()}`);
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) msg = data.error;
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new Error(msg);
+    }
+    const data = (await res.json()) as { sessions: ContentHit[] };
+    if (gen !== contentGen) return;
+    contentItems.value = data.sessions.slice(0, MAX_RESULTS).map((h) => ({
+      id: `hit-${h.id}`,
+      label: hitLabel(h),
+      to: `/sessions/${h.id}?message=${h.hit.seq}`,
+      snippet: parseSnippet(h.hit.snippet),
+    }));
+  } catch (e) {
+    if (gen !== contentGen) return;
+    contentItems.value = [];
+    contentError.value = e instanceof Error ? e.message : 'Search failed';
+  } finally {
+    if (gen === contentGen) contentLoading.value = false;
+  }
+}
+
+watch(contentTerm, (term) => {
+  if (contentTimer) clearTimeout(contentTimer);
+  const gen = ++contentGen;
+  contentItems.value = [];
+  contentError.value = null;
+  if (!contentMode.value || !term) {
+    contentLoading.value = false;
+    return;
+  }
+  contentLoading.value = true;
+  contentTimer = setTimeout(() => {
+    contentTimer = null;
+    void searchContent(term, gen);
+  }, SEARCH_DEBOUNCE_MS);
+});
+
+watch(contentMode, (on) => {
+  if (!on) {
+    ++contentGen;
+    contentItems.value = [];
+    contentError.value = null;
+    contentLoading.value = false;
+  }
+});
+
+onUnmounted(() => {
+  if (contentTimer) clearTimeout(contentTimer);
+});
+
+const emptyText = computed<string>(() => {
+  if (!contentMode.value) return 'No matches';
+  if (!contentTerm.value) return 'Type to search conversation text';
+  if (contentLoading.value) return 'Searching';
+  return contentError.value ? `Search failed: ${contentError.value}` : 'No conversations match';
+});
+
 const results = computed<CommandItem[]>(() => {
+  if (contentMode.value) return contentItems.value;
   const q = query.value.trim().toLowerCase();
   const list = q
     ? props.items.filter(
@@ -100,10 +187,16 @@ function onKeydown(e: KeyboardEvent): void {
         aria-controls="cmd-listbox"
         :aria-activedescendant="activeId"
         autocomplete="off"
-        placeholder="Go to..."
+        placeholder="Go to... (? searches conversations)"
         @keydown="onKeydown"
       />
-      <ul v-if="results.length" id="cmd-listbox" class="cmd__list" role="listbox" aria-label="Results">
+      <ul
+        v-if="results.length"
+        id="cmd-listbox"
+        class="cmd__list"
+        role="listbox"
+        aria-label="Results"
+      >
         <li
           v-for="(item, i) in results"
           :id="`cmd-opt-${item.id}`"
@@ -116,10 +209,16 @@ function onKeydown(e: KeyboardEvent): void {
           @mousemove="activeIndex = i"
         >
           <span class="cmd__label">{{ item.label }}</span>
-          <span v-if="item.hint" class="cmd__hint">{{ item.hint }}</span>
+          <span v-if="item.snippet" class="cmd__hint">
+            <template v-for="(part, i) in item.snippet" :key="i">
+              <mark v-if="part.match" class="cmd__mark">{{ part.text }}</mark>
+              <template v-else>{{ part.text }}</template>
+            </template>
+          </span>
+          <span v-else-if="item.hint" class="cmd__hint">{{ item.hint }}</span>
         </li>
       </ul>
-      <p v-else class="cmd__empty" role="status">No matches</p>
+      <p v-else class="cmd__empty" role="status">{{ emptyText }}</p>
     </div>
   </div>
 </template>
@@ -188,6 +287,11 @@ function onKeydown(e: KeyboardEvent): void {
 .cmd__hint {
   font-size: 12px;
   opacity: 0.7;
+}
+.cmd__mark {
+  background: transparent;
+  color: rgb(var(--v-theme-primary));
+  font-weight: 700;
 }
 .cmd__empty {
   margin: 0;

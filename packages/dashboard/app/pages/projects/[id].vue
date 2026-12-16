@@ -4,8 +4,9 @@ import { useRouter, useRoute } from 'vue-router';
 import type { SessionRecord } from '@chq/shared/browser';
 import { useProjectsStore } from '../../stores/projects';
 import type { ProjectWithStats } from '../../stores/projects';
+import type { ContentHit } from '../../stores/history';
 import { useSessionsStore } from '../../stores/sessions';
-import { useHistoryStore } from '../../stores/history';
+import { useHistoryStore, parseSnippet } from '../../stores/history';
 import { useMachinesStore } from '../../stores/machines';
 import { isAgentOutdated } from '../../utils/agentVersion';
 import { matchesScope, SCOPE_ALL } from '../../utils/projectScope';
@@ -116,6 +117,24 @@ function historyMeta(s: SessionRecord): string {
   return parts.join(' · ');
 }
 
+// Searching conversation text replaces the history list while the box has text.
+const contentQuery = ref('');
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+const searching = computed<boolean>(() => contentQuery.value.trim() !== '');
+
+watch(contentQuery, (v) => {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    searchTimer = null;
+    historyStore.setFilters({ q: v, mode: v.trim() ? 'content' : 'titles' });
+    void historyStore.searchContent();
+  }, 300);
+});
+
+function openHit(s: ContentHit): void {
+  void router.push({ path: `/sessions/${s.id}`, query: { message: String(s.hit.seq) } });
+}
+
 function goToSession(id: string): void {
   void router.push(`/sessions/${id}`);
 }
@@ -135,12 +154,14 @@ async function load(): Promise<void> {
   if (!id) return;
   historyStore.setFilters({
     q: '',
+    mode: 'titles',
     machine: '',
     from: '',
     to: '',
     origin: 'cli',
     project: id,
   });
+  contentQuery.value = '';
   await Promise.all([
     projectsStore.fetchProject(id),
     machinesStore.fetchMachines(),
@@ -170,8 +191,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (tick) clearInterval(tick);
+  if (searchTimer) clearTimeout(searchTimer);
   for (const off of unsubscribers.splice(0)) off();
-  historyStore.setFilters({ project: SCOPE_ALL });
+  historyStore.setFilters({ project: SCOPE_ALL, q: '', mode: 'titles' });
 });
 </script>
 
@@ -286,43 +308,94 @@ onUnmounted(() => {
 
       <section class="project__section" aria-labelledby="project-history">
         <h2 id="project-history">History</h2>
-        <ConsoleRowList
-          :loading="historyStore.loading && historyStore.items.length === 0"
-          :error="
-            historyStore.error && historyStore.items.length === 0
-              ? `Failed to load history: ${historyStore.error}`
-              : null
-          "
-          :empty="historyStore.items.length === 0"
-          empty-text="No past sessions in this project yet."
-          @retry="historyStore.fetchPage()"
-        >
-          <ConsoleSessionRow
-            v-for="s in historyStore.items"
-            :key="s.id"
-            :session="historyRow(s)"
-            :machine-name="historyMeta(s)"
-            :now="now"
-            @open="goToSession"
-            @resume="resumeSession"
-          />
-        </ConsoleRowList>
-        <p
-          v-if="historyStore.error && historyStore.items.length > 0"
-          class="project__note"
-          role="alert"
-        >
-          {{ historyStore.error }}
-        </p>
-        <button
-          v-if="historyStore.hasMore"
-          type="button"
-          class="project__btn"
-          :disabled="historyStore.loadingMore"
-          @click="historyStore.fetchMore()"
-        >
-          {{ historyStore.loadingMore ? 'Loading' : 'Load more' }}
-        </button>
+        <label class="project__search">
+          <span>Search conversations</span>
+          <input v-model="contentQuery" type="search" placeholder="Words in the conversation" />
+        </label>
+        <template v-if="searching">
+          <ConsoleRowList
+            :loading="historyStore.searching && historyStore.hits.length === 0"
+            :error="
+              historyStore.searchError && historyStore.hits.length === 0
+                ? `Search failed: ${historyStore.searchError}`
+                : null
+            "
+            :empty="historyStore.hits.length === 0"
+            empty-text="No conversations in this project match this search."
+            @retry="historyStore.searchContent()"
+          >
+            <template v-for="s in historyStore.hits" :key="s.id">
+              <ConsoleSessionRow
+                :session="historyRow(s)"
+                :machine-name="historyMeta(s)"
+                :now="now"
+                @open="openHit(s)"
+                @resume="resumeSession"
+              />
+              <li class="project__snippet" data-test="content-snippet">
+                <template v-for="(part, i) in parseSnippet(s.hit.snippet)" :key="i">
+                  <mark v-if="part.match">{{ part.text }}</mark>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </li>
+            </template>
+          </ConsoleRowList>
+          <p
+            v-if="historyStore.searchError && historyStore.hits.length > 0"
+            class="project__note"
+            role="alert"
+          >
+            {{ historyStore.searchError }}
+          </p>
+          <button
+            v-if="historyStore.searchHasMore"
+            type="button"
+            class="project__btn"
+            :disabled="historyStore.searching"
+            @click="historyStore.searchContent(true)"
+          >
+            {{ historyStore.searching ? 'Loading' : 'More results' }}
+          </button>
+        </template>
+        <template v-else>
+          <ConsoleRowList
+            :loading="historyStore.loading && historyStore.items.length === 0"
+            :error="
+              historyStore.error && historyStore.items.length === 0
+                ? `Failed to load history: ${historyStore.error}`
+                : null
+            "
+            :empty="historyStore.items.length === 0"
+            empty-text="No past sessions in this project yet."
+            @retry="historyStore.fetchPage()"
+          >
+            <ConsoleSessionRow
+              v-for="s in historyStore.items"
+              :key="s.id"
+              :session="historyRow(s)"
+              :machine-name="historyMeta(s)"
+              :now="now"
+              @open="goToSession"
+              @resume="resumeSession"
+            />
+          </ConsoleRowList>
+          <p
+            v-if="historyStore.error && historyStore.items.length > 0"
+            class="project__note"
+            role="alert"
+          >
+            {{ historyStore.error }}
+          </p>
+          <button
+            v-if="historyStore.hasMore"
+            type="button"
+            class="project__btn"
+            :disabled="historyStore.loadingMore"
+            @click="historyStore.fetchMore()"
+          >
+            {{ historyStore.loadingMore ? 'Loading' : 'Load more' }}
+          </button>
+        </template>
       </section>
 
       <NewBgSessionDialog v-model="showNew" :initialProjectId="project.id" @started="onStarted" />
@@ -397,6 +470,39 @@ onUnmounted(() => {
 .project__back:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
+}
+.project__search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.project__search input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.project__search input:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+.project__snippet {
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 8px;
+  list-style: none;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: rgb(var(--v-theme-text-mid));
+}
+.project__snippet mark {
+  background: transparent;
+  color: rgb(var(--v-theme-primary));
+  font-weight: 700;
 }
 .project__reason,
 .project__note {

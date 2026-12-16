@@ -14,6 +14,51 @@ export interface HistoryFilters {
   project: ProjectScope;
 }
 
+export type HistoryMode = 'titles' | 'content';
+
+export interface ContentHit extends SessionRecord {
+  score: number;
+  hit: { seq: number; snippet: string };
+}
+
+export interface SnippetPart {
+  text: string;
+  match: boolean;
+}
+
+interface SearchResponse {
+  sessions: ContentHit[];
+}
+
+/** Hub search page size; a shorter page means no further results. */
+const SEARCH_PAGE_SIZE = 20;
+const MARK_OPEN = '\u0002';
+const MARK_CLOSE = '\u0003';
+
+/** Splits an FTS snippet on its highlight markers so the caller renders matches without v-html. */
+export function parseSnippet(snippet: string): SnippetPart[] {
+  const parts: SnippetPart[] = [];
+  let match = false;
+  let buf = '';
+  const flush = (): void => {
+    if (buf) parts.push({ text: buf, match });
+    buf = '';
+  };
+  for (const ch of snippet) {
+    if (ch === MARK_OPEN) {
+      flush();
+      match = true;
+    } else if (ch === MARK_CLOSE) {
+      flush();
+      match = false;
+    } else {
+      buf += ch;
+    }
+  }
+  flush();
+  return parts;
+}
+
 interface HistoryResponse {
   sessions: SessionRecord[];
   nextCursor?: string;
@@ -29,6 +74,15 @@ export const useHistoryStore = defineStore('history', () => {
   const origin = ref<HistoryOrigin>('cli');
   const project = ref<ProjectScope>('');
 
+  const mode = ref<HistoryMode>('titles');
+  const hits = ref<ContentHit[]>([]);
+  const searchPage = ref(0);
+  const searchHasMore = ref(false);
+  const searching = ref(false);
+  const searchError = ref<string | null>(null);
+  const searched = ref(false);
+  let searchGeneration = 0;
+
   const items = ref<SessionRecord[]>([]);
   const nextCursor = ref<string | null>(null);
   const loading = ref(false);
@@ -43,7 +97,8 @@ export const useHistoryStore = defineStore('history', () => {
     () => loaded.value && !loading.value && !error.value && items.value.length === 0,
   );
 
-  function setFilters(next: Partial<HistoryFilters>): void {
+  function setFilters(next: Partial<HistoryFilters> & { mode?: HistoryMode }): void {
+    if (next.mode !== undefined) mode.value = next.mode;
     if (next.q !== undefined) q.value = next.q;
     if (next.machine !== undefined) machine.value = next.machine;
     if (next.from !== undefined) from.value = next.from;
@@ -131,7 +186,71 @@ export const useHistoryStore = defineStore('history', () => {
     }
   }
 
+  function searchQueryString(page: number): string {
+    const p = new URLSearchParams();
+    p.set('q', q.value.trim());
+    if (machine.value) p.set('machine', machine.value);
+    // The hub filters by project id only; 'no project' has no content-search equivalent.
+    if (project.value && project.value !== 'none') p.set('project', project.value);
+    const fromTs = dateToEpoch(from.value, false);
+    const toTs = dateToEpoch(to.value, true);
+    if (fromTs !== undefined) p.set('from', String(fromTs));
+    if (toTs !== undefined) p.set('to', String(toTs));
+    if (page > 0) p.set('page', String(page));
+    return p.toString();
+  }
+
+  /** Search stored conversation content for the current filters; `append` loads the next page. */
+  async function searchContent(append = false): Promise<void> {
+    const gen = ++searchGeneration;
+    if (!q.value.trim()) {
+      hits.value = [];
+      searchPage.value = 0;
+      searchHasMore.value = false;
+      searchError.value = null;
+      searching.value = false;
+      searched.value = false;
+      return;
+    }
+    const page = append ? searchPage.value + 1 : 0;
+    searching.value = true;
+    searchError.value = null;
+    try {
+      const res = await fetch(`/api/history/search?${searchQueryString(page)}`);
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const data = (await res.json()) as { error?: string };
+          if (data.error) msg = data.error;
+        } catch {
+          /* non-JSON error body */
+        }
+        throw new Error(msg);
+      }
+      const data = (await res.json()) as SearchResponse;
+      if (gen !== searchGeneration) return;
+      const seen = new Set(append ? hits.value.map((h) => h.id) : []);
+      const fresh = data.sessions.filter((h) => !seen.has(h.id));
+      hits.value = append ? [...hits.value, ...fresh] : fresh;
+      searchPage.value = page;
+      searchHasMore.value = data.sessions.length >= SEARCH_PAGE_SIZE;
+      searched.value = true;
+    } catch (e) {
+      if (gen !== searchGeneration) return;
+      searchError.value = e instanceof Error ? e.message : 'Failed to search conversations';
+    } finally {
+      if (gen === searchGeneration) searching.value = false;
+    }
+  }
+
   return {
+    mode,
+    hits,
+    searchHasMore,
+    searching,
+    searchError,
+    searched,
+    searchContent,
     q,
     machine,
     from,

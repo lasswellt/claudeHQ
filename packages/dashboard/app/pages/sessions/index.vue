@@ -2,7 +2,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import type { SessionRecord } from '@chq/shared/browser';
-import { useHistoryStore } from '../../stores/history';
+import type { ContentHit } from '../../stores/history';
+import { useHistoryStore, parseSnippet } from '../../stores/history';
 import { useSessionsStore } from '../../stores/sessions';
 import { useMachinesStore } from '../../stores/machines';
 import { useProjectsStore } from '../../stores/projects';
@@ -45,6 +46,7 @@ function syncUrl(): void {
     if (historyStore.from) query.from = historyStore.from;
     if (historyStore.to) query.to = historyStore.to;
     if (historyStore.origin === 'all') query.origin = 'all';
+    if (historyStore.mode === 'content') query.mode = 'content';
   }
   void router.replace({ query });
 }
@@ -56,8 +58,13 @@ function historyChanged(): void {
   historyTimer = setTimeout(() => {
     historyTimer = null;
     syncUrl();
-    void historyStore.fetchPage();
+    runHistory();
   }, 300);
+}
+
+function runHistory(): void {
+  if (historyStore.mode === 'content') void historyStore.searchContent();
+  else void historyStore.fetchPage();
 }
 
 watch(
@@ -68,6 +75,7 @@ watch(
     historyStore.to,
     historyStore.origin,
     historyStore.project,
+    historyStore.mode,
   ],
   historyChanged,
 );
@@ -79,7 +87,7 @@ watch(projectScope, (v) => {
 
 watch(tab, (t) => {
   syncUrl();
-  if (t === 'history') void historyStore.fetchPage();
+  if (t === 'history') runHistory();
 });
 
 const showProgrammatic = computed({
@@ -138,8 +146,9 @@ onMounted(() => {
       from: queryString(route.query.from),
       to: queryString(route.query.to),
       origin: route.query.origin === 'all' ? 'all' : 'cli',
+      mode: route.query.mode === 'content' ? 'content' : 'titles',
     });
-    void historyStore.fetchPage();
+    runHistory();
   }
   sessionsStore.fetchSessions();
   machinesStore.fetchMachines();
@@ -229,6 +238,20 @@ const uniqueMachines = computed(() => [
   ...new Set(sessionsStore.sessions.map((s) => s.machine_id)),
 ]);
 
+function hitMeta(s: ContentHit): string {
+  return historyMeta(s);
+}
+
+function openHit(s: ContentHit): void {
+  void router.push({ path: `/sessions/${s.id}`, query: { message: String(s.hit.seq) } });
+}
+
+const contentEmptyText = computed<string>(() =>
+  historyStore.q.trim()
+    ? emptyText('No conversations match this search.')
+    : 'Type to search the text of past conversations.',
+);
+
 function goToSession(id: string): void {
   void router.push(`/sessions/${id}`);
 }
@@ -262,8 +285,21 @@ function resumeFromRow(id: string): void {
 
     <div v-if="tab === 'history'" class="sessions__filters">
       <label class="sessions__field">
+        <span>Search in</span>
+        <select v-model="historyStore.mode">
+          <option value="titles">Titles and prompts</option>
+          <option value="content">Conversation text</option>
+        </select>
+      </label>
+      <label class="sessions__field">
         <span>Search</span>
-        <input v-model="historyStore.q" type="search" placeholder="Title, prompt, folder" />
+        <input
+          v-model="historyStore.q"
+          type="search"
+          :placeholder="
+            historyStore.mode === 'content' ? 'Words in the conversation' : 'Title, prompt, folder'
+          "
+        />
       </label>
       <label class="sessions__field">
         <span>Machine</span>
@@ -289,7 +325,58 @@ function resumeFromRow(id: string): void {
     </div>
 
     <ConsoleRowList
-      v-if="tab === 'history'"
+      v-if="tab === 'history' && historyStore.mode === 'content'"
+      :loading="historyStore.searching && historyStore.hits.length === 0"
+      :error="
+        historyStore.searchError && historyStore.hits.length === 0
+          ? `Search failed: ${historyStore.searchError}`
+          : null
+      "
+      :empty="historyStore.hits.length === 0"
+      :empty-text="contentEmptyText"
+      @retry="historyStore.searchContent()"
+    >
+      <template v-for="s in historyStore.hits" :key="s.id">
+        <ConsoleSessionRow
+          :session="historyRow(s)"
+          :machine-name="hitMeta(s)"
+          :project-name="projectOf(s)"
+          :now="now"
+          @open="openHit(s)"
+          @resume="resumeFromRow"
+        />
+        <li class="sessions__snippet" data-test="content-snippet">
+          <template v-for="(part, i) in parseSnippet(s.hit.snippet)" :key="i">
+            <mark v-if="part.match">{{ part.text }}</mark>
+            <template v-else>{{ part.text }}</template>
+          </template>
+        </li>
+      </template>
+    </ConsoleRowList>
+    <p
+      v-if="
+        tab === 'history' &&
+        historyStore.mode === 'content' &&
+        historyStore.searchError &&
+        historyStore.hits.length > 0
+      "
+      class="sessions__note"
+      role="alert"
+    >
+      {{ historyStore.searchError }}
+    </p>
+    <button
+      v-if="tab === 'history' && historyStore.mode === 'content' && historyStore.searchHasMore"
+      type="button"
+      class="sessions__btn"
+      :disabled="historyStore.searching"
+      @click="historyStore.searchContent(true)"
+    >
+      {{ historyStore.searching ? 'Loading' : 'More results' }}
+    </button>
+
+    <ConsoleRowList
+      v-if="tab === 'history' && historyStore.mode === 'titles'"
       :loading="historyStore.loading && historyStore.items.length === 0"
       :error="
         historyStore.error && historyStore.items.length === 0
@@ -312,14 +399,19 @@ function resumeFromRow(id: string): void {
       />
     </ConsoleRowList>
     <p
-      v-if="tab === 'history' && historyStore.error && historyStore.items.length > 0"
+      v-if="
+        tab === 'history' &&
+        historyStore.mode === 'titles' &&
+        historyStore.error &&
+        historyStore.items.length > 0
+      "
       class="sessions__note"
       role="alert"
     >
       {{ historyStore.error }}
     </p>
     <button
-      v-if="tab === 'history' && historyStore.hasMore"
+      v-if="tab === 'history' && historyStore.mode === 'titles' && historyStore.hasMore"
       type="button"
       class="sessions__btn"
       :disabled="historyStore.loadingMore"
@@ -471,6 +563,20 @@ function resumeFromRow(id: string): void {
 .sessions__note {
   margin: 0;
   color: rgb(var(--v-theme-error));
+}
+.sessions__snippet {
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 8px;
+  list-style: none;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: rgb(var(--v-theme-text-mid));
+}
+.sessions__snippet mark {
+  background: transparent;
+  color: rgb(var(--v-theme-primary));
+  font-weight: 700;
 }
 .sessions__tags {
   display: flex;
