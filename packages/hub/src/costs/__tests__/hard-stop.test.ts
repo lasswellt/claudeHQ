@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { initDatabase } from '../../db.js';
 import { checkHardStop } from '../hard-stop.js';
+import { recordOtelDelta } from '../cost-dal.js';
 
 // CAP-071 / story 015-004: monthly hard-stop check.
 
@@ -29,17 +30,38 @@ function setConfig(opts: {
   ).run(opts.globalDailyUsd, opts.enabled, opts.hardStop);
 }
 
+/** Live spend arrives as OpenTelemetry deltas; that is what the hard stop counts. */
 function recordCost(costUsd: number, atUnix?: number): void {
   const id = `s-${Math.random().toString(36).slice(2, 10)}`;
   const ts = atUnix ?? Math.floor(Date.now() / 1000);
+  db.prepare(
+    `INSERT INTO sessions (id, machine_id, prompt, cwd, status, created_at, claude_session_id)
+     VALUES (?, 'm1', 'p', '/tmp', 'completed', ?, ?)`,
+  ).run(id, ts, `c-${id}`);
+  recordOtelDelta(db, {
+    claudeSessionId: `c-${id}`,
+    machineId: 'm1',
+    model: 'claude-test',
+    metric: 'cost',
+    startNs: String(BigInt(ts - 60) * 1_000_000_000n),
+    endNs: String(BigInt(ts) * 1_000_000_000n),
+    incurredAt: ts,
+    costUsd,
+  });
+}
+
+/** Cost backfilled from an old transcript: it must never count toward the cap. */
+function recordTranscriptRow(costUsd: number): void {
+  const id = `t-${Math.random().toString(36).slice(2, 10)}`;
+  const ts = Math.floor(Date.now() / 1000);
   db.prepare(
     `INSERT INTO sessions (id, machine_id, prompt, cwd, status, created_at)
      VALUES (?, 'm1', 'p', '/tmp', 'completed', ?)`,
   ).run(id, ts);
   db.prepare(
-    `INSERT INTO session_costs (session_id, cost_usd, input_tokens, output_tokens, thinking_tokens, created_at)
-     VALUES (?, ?, 0, 0, 0, ?)`,
-  ).run(id, costUsd, ts);
+    `INSERT INTO session_costs (session_id, cost_usd, input_tokens, output_tokens, thinking_tokens, created_at, source, incurred_at)
+     VALUES (?, ?, 0, 0, 0, ?, 'transcript', ?)`,
+  ).run(id, costUsd, ts, ts);
 }
 
 describe('checkHardStop', () => {
@@ -97,6 +119,14 @@ describe('checkHardStop', () => {
     const oldTs = Math.floor(Date.UTC(2025, 1, 1) / 1000);
     recordCost(1000, oldTs);
     const result = checkHardStop(db, { now: () => new Date('2026-04-09T12:00:00Z') });
+    expect(result.blocked).toBe(false);
+    expect(result.spentUsd).toBeCloseTo(0, 2);
+  });
+
+  it('ignores cost backfilled from transcripts', () => {
+    setConfig({ enabled: 1, hardStop: 1, globalDailyUsd: 10 });
+    recordTranscriptRow(9999);
+    const result = checkHardStop(db);
     expect(result.blocked).toBe(false);
     expect(result.spentUsd).toBeCloseTo(0, 2);
   });
