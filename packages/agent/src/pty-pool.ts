@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { PtySession, type PtySessionOptions, type SessionState } from './session.js';
 import type { OutputChunk } from '@chq/shared';
+import { otelSpawnEnv } from './otel-env.js';
 
 export interface PoolSessionInfo {
   id: string;
@@ -58,7 +59,9 @@ export class PtyPool extends EventEmitter {
       ...(options.flags ?? ['--dangerously-skip-permissions']),
     ];
 
+    const otel = otelSpawnEnv();
     const sessionOpts: PtySessionOptions = {
+      ...(Object.keys(otel).length > 0 ? { env: otel } : {}),
       id: sessionId,
       command: claudeBinary,
       args,

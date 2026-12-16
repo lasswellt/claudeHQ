@@ -9,9 +9,20 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import {
+  OTEL_ENV_KEYS,
+  OTEL_METRICS_PATH,
+  installOtelHeadersHelper,
+  otelEnvVars,
+  otelHelperPath,
+  removeOtelHeadersHelper,
+  setActiveOtelEnv,
+} from './otel-env.js';
 
 interface ClaudeSettings {
   hooks?: Record<string, unknown>;
+  env?: unknown;
+  otelHeadersHelper?: unknown;
   [key: string]: unknown;
 }
 
@@ -20,6 +31,8 @@ export interface HooksConfigOptions {
   machineId?: string;
   /** Settings file path. Defaults to ~/.claude/settings.json. */
   settingsPath?: string;
+  /** Hook token for the OTel headers helper. Defaults to CHQ_HOOK_TOKEN; telemetry is skipped without one. */
+  otelToken?: string;
 }
 
 interface HttpHookEntry {
@@ -175,7 +188,46 @@ export function writeHooksConfig(hubUrl: string, opts?: HooksConfigOptions): voi
   }
 
   settings.hooks = hooks;
+  applyOtel(settings, settingsPath, httpUrl, opts);
   atomicWrite(settingsPath, settings);
+}
+
+/**
+ * Enable Claude Code metrics export to the hub: non-secret vars in settings `env` plus
+ * `otelHeadersHelper` pointing at a script that reads a 0600 headers file (token never in settings).
+ */
+function applyOtel(
+  settings: ClaudeSettings,
+  settingsPath: string,
+  httpUrl: string,
+  opts?: HooksConfigOptions,
+): void {
+  const token = opts?.otelToken ?? process.env.CHQ_HOOK_TOKEN;
+  if (!token) {
+    setActiveOtelEnv(undefined);
+    return;
+  }
+  if (settings.env !== undefined && !isRecord(settings.env)) {
+    throw new Error(`Refusing to modify ${settingsPath}: "env" is not an object`);
+  }
+  const machineId = opts?.machineId ?? process.env.CHQ_MACHINE_ID ?? os.hostname();
+  const vars = otelEnvVars(httpUrl);
+  const helper = installOtelHeadersHelper(path.dirname(settingsPath), {
+    [TOKEN_HEADER]: token,
+    [MACHINE_HEADER]: machineId,
+  });
+  settings.env = { ...(settings.env ?? {}), ...vars };
+  settings.otelHeadersHelper = helper;
+  setActiveOtelEnv(vars);
+}
+
+/** True when settings carry our telemetry: our helper script, or an endpoint under this hub. */
+function ownsOtel(settings: ClaudeSettings, settingsPath: string, httpUrl: string): boolean {
+  if (settings.otelHeadersHelper === otelHelperPath(path.dirname(settingsPath))) return true;
+  return (
+    isRecord(settings.env) &&
+    settings.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT === `${httpUrl}${OTEL_METRICS_PATH}`
+  );
 }
 
 /**
@@ -185,10 +237,28 @@ export function writeHooksConfig(hubUrl: string, opts?: HooksConfigOptions): voi
 export function removeHooksConfig(hubUrl: string, opts?: HooksConfigOptions): void {
   const settingsPath = resolveSettingsPath(opts);
   if (!existsSync(settingsPath)) return;
-  const prefix = `${toHttpUrl(hubUrl)}/hooks/`;
+  const httpUrl = toHttpUrl(hubUrl);
+  const prefix = `${httpUrl}/hooks/`;
 
   const settings = readSettings(settingsPath);
-  if (settings.hooks === undefined) return;
+  const otelOwned = ownsOtel(settings, settingsPath, httpUrl);
+  if (otelOwned) {
+    if (isRecord(settings.env)) {
+      const env = { ...settings.env };
+      for (const key of OTEL_ENV_KEYS) delete env[key];
+      if (Object.keys(env).length === 0) delete settings.env;
+      else settings.env = env;
+    }
+    if (settings.otelHeadersHelper === otelHelperPath(path.dirname(settingsPath))) {
+      delete settings.otelHeadersHelper;
+    }
+    removeOtelHeadersHelper(path.dirname(settingsPath));
+    setActiveOtelEnv(undefined);
+  }
+  if (settings.hooks === undefined) {
+    if (otelOwned) atomicWrite(settingsPath, settings);
+    return;
+  }
   const hooks = { ...getHooksMap(settings, settingsPath) };
 
   for (const event of Object.keys(hooks)) {
