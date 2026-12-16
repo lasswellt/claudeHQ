@@ -120,11 +120,12 @@ describe('projects routes', () => {
         claude?: string | null;
         entrypoint?: string | null;
         at?: number;
+        messages?: number | null;
       },
     ): void => {
       db.prepare(
-        `INSERT INTO sessions (id, machine_id, prompt, cwd, status, created_at, project_id, kind, claude_session_id, entrypoint, sort_at)
-         VALUES (?, 'm1', 'p', '/home/u/code/app', ?, 1, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, machine_id, prompt, cwd, status, created_at, project_id, kind, claude_session_id, entrypoint, sort_at, message_count)
+         VALUES (?, 'm1', 'p', '/home/u/code/app', ?, 1, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         o.status ?? 'completed',
@@ -133,6 +134,7 @@ describe('projects routes', () => {
         o.claude === undefined ? `c-${id}` : o.claude,
         o.entrypoint ?? null,
         o.at ?? 10,
+        o.messages === undefined ? 3 : o.messages,
       );
     };
     const attention = (id: string, sessionId: string, resolved: number | null = null): void => {
@@ -172,6 +174,8 @@ describe('projects routes', () => {
       insert('running', { status: 'running', at: 60 });
       insert('noclaude', { status: 'completed', claude: null, at: 70 });
       insert('term', { status: 'completed', kind: 'terminal', at: 80 });
+      // Zero-turn ghost row with no scanned transcript: the agent would refuse it.
+      insert('ghost', { status: 'completed', messages: null, at: 90 });
       const res = await app.inject({ method: 'GET', url: `/api/projects/${projectId}` });
       expect(res.statusCode).toBe(200);
       const body = res.json() as {
@@ -186,7 +190,7 @@ describe('projects routes', () => {
       expect(body.project.id).toBe(projectId);
       expect(body.project.name).toBe('app');
       expect(body.project.lastSessionId).toBe('new-ok');
-      expect(body.project.stats.sessionCount).toBe(6);
+      expect(body.project.stats.sessionCount).toBe(7);
       expect(body.machines.map((m) => m.machineId)).toEqual(['m1', 'm2']);
     });
 

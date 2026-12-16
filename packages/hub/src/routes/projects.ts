@@ -103,10 +103,13 @@ export async function projectRoutes(
      GROUP BY s.project_id`,
   );
   // Same eligibility as the resume route: finished, not a terminal, not an SDK-driven run.
+  // message_count is set only by the history scanner, so it proves a transcript exists;
+  // without it a zero-turn ghost row can be picked and the agent refuses with no_transcript.
   const lastResumableStmt = db.prepare(
     `SELECT id FROM sessions
      WHERE project_id = ? AND status IN ('completed', 'failed', 'cancelled')
        AND claude_session_id IS NOT NULL AND kind IS NOT 'terminal'
+       AND message_count > 0
        AND (entrypoint IS NULL OR entrypoint != 'sdk-cli')
      ORDER BY COALESCE(sort_at, last_activity_at, started_at, created_at) DESC, id DESC
      LIMIT 1`,

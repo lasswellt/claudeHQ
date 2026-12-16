@@ -163,6 +163,7 @@ export class AgentHandler {
           case 'agent:bg:detached':
           case 'agent:bg:error':
           case 'agent:bg:replied':
+          case 'agent:bg:resumed':
           case 'agent:session:transcript':
           case 'agent:session:rehosted':
             this.app.log.info({ ...msg }, 'Agent-view event');
