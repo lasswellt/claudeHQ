@@ -49,6 +49,7 @@ const allNavItems = [
   { title: 'Approvals', to: '/approvals' },
   { title: 'Costs', to: '/costs' },
   { title: 'Settings', to: '/settings/approval-policies' },
+  { title: 'Security', to: '/settings/security' },
   { title: 'Help', to: '/help' },
 ];
 
