@@ -40,6 +40,7 @@ import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
 import { writeHooksConfig } from './hooks-config.js';
 import { ContainerPool } from './container-pool.js';
+import { buildSessionsSnapshot, type EndedSession } from './session-snapshot.js';
 import { getDefaultSecurityConfig } from './container-security.js';
 import { ensureRepoCloned, createWorktree, commitAndPush, removeWorktree } from './container-worktree.js';
 import { runSetupPipeline } from './container-setup.js';
@@ -172,6 +173,8 @@ export class Daemon {
   private readonly bgFactsSeen = new Map<string, string>();
   private readonly containerMeta = new Map<string, ContainerMeta>();
   private readonly attachPool: AttachPool;
+  /** Hub-started sessions that exited while disconnected; reported in the next snapshot. */
+  private readonly pendingEnded = new Map<string, EndedSession>();
   private readonly bgReplier: BgReplier;
   /** sessionId -> tmux pane, refreshed on every bg sync (Claude-in-tmux and terminal panes). */
   private readonly tmuxPanes = new Map<string, { pane: TmuxPane; terminal: boolean }>();
@@ -274,6 +277,9 @@ export class Daemon {
 
     this.pool.on('session:exit', (sessionId: string, exitCode: number) => {
       const session = this.pool.get(sessionId);
+      if (this.wsClient.state !== 'connected') {
+        this.pendingEnded.set(sessionId, { exitCode, claudeSessionId: session?.claudeSessionId ?? null });
+      }
       this.wsClient.send({
         type: 'agent:session:ended',
         sessionId,
@@ -413,6 +419,11 @@ export class Daemon {
     this.wsClient.on('stateChange', (state: string) => {
       log.info({ state }, 'WebSocket connection state changed');
       if (state === 'connected') {
+        // agent:sessions:snapshot lets the hub reconcile hub-started sessions after every (re)connect.
+        this.wsClient.send(
+          buildSessionsSnapshot(this.config.machineId, Date.now(), this.pool.list(), this.pendingEnded),
+        );
+        this.pendingEnded.clear();
         this.startBgSync();
         void this.projectSync.start();
         this.startHistorySync();
