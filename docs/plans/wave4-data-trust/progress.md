@@ -19,3 +19,7 @@ Ruling: T-009 revoke-closes-socket and last_auth folded into T-010 with scope+ro
 ## 2026-12-16T01:44:33Z build wave 4 4/4 done (T-010 51295ed+test, T-014 7ec7d8b, T-015 d70024f+test, T-017 413da55)
 Ruling: T-010 auth.test.ts asserted CHQ_HOOK_TOKEN required; spec makes shared agent/hook tokens optional, assertion updated on main thread (T-010, round 1)
 Ruling: T-015 canusetool-bridge test asserted X-Agent-Token sent; spec removes it, test inverted to never-sent (T-015, round 1)
+## 2026-12-16T01:44:33Z build wave 5 start: T-012 T-020 T-021
+## 2026-12-16T01:45:53Z build wave 5 3/3 done (T-012 964213e, T-020 624e558, T-021 3aa48bb+exports)
+Ruling: T-021 left new protocol symbols out of index.ts; main thread added the named re-exports (T-021, round 1)
+Ruling: T-012 server.ts wiring (registerAuth db/audit) folded into T-013 notes + 1 added check

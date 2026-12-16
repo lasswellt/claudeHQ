@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "wave4-data-trust",
-  "updated": "2026-12-16T01:44:28Z",
+  "updated": "2026-12-16T01:45:49Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1020,11 +1020,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:45:49Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/auth.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1419,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m28 passed\u001b[39m\u001b[22m\u001b[90m (28)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:45:45\n\u001b[2m   Duration \u001b[22m 1.10s\u001b[2m (transform 59ms, setup 0ms, import 122ms, tests 910ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:45:46Z"
+          },
+          {
+            "cmd": "grep -qE '/api/auth/logout-all' packages/hub/src/auth.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:46Z"
+          },
+          {
+            "cmd": "grep -qE 'dashboard_sessions' packages/hub/src/auth.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:46Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2396,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:49Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: auth.md §3. Opaque 32-byte cookie, sha256 in dashboard_sessions, last_seen touched at most once a minute, 7-day expiry. Routes GET /api/auth/sessions, DELETE /api/auth/sessions/:id, POST /api/auth/logout-all {keepCurrent}. Audit login ok/fail, logout, revoke.",
       "reuse": {
@@ -1058,6 +1093,10 @@
         {
           "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
           "timeout": 240
+        },
+        {
+          "cmd": "grep -qE 'registerAuth[(]app, *[{][^}]*db' packages/hub/src/server.ts",
+          "timeout": 10
         }
       ],
       "passes": false,
@@ -1066,7 +1105,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "research: auth.md §3 live sockets + cleanup. Close with 4401. Retention deletes revoked/expired sessions and used/expired codes older than 30 days.",
+      "notes": "research: auth.md §3 live sockets + cleanup. Close with 4401. Retention deletes revoked/expired sessions and used/expired codes older than 30 days. ALSO (from T-012): server.ts must call registerAuth(app, {dashboardToken, sessionSecret, db, audit: auditLogger}) so DB-backed sessions go live; use auth.sessionId(req) to tie dashboard sockets to their session.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n over packages/ for the existing test and module names",
@@ -1492,11 +1531,39 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:45:04Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/transcript.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 513,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m14 passed\u001b[39m\u001b[22m\u001b[90m (14)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:45:02\n\u001b[2m   Duration \u001b[22m 208ms\u001b[2m (transform 56ms, setup 0ms, import 111ms, tests 22ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:45:02Z"
+          },
+          {
+            "cmd": "grep -qE 'scrubText' packages/agent/src/transcript.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:02Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1397,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:04Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: history.md §1 gap: transcript.ts never calls scrubText. Scrub before capping.",
       "reuse": {
@@ -1538,11 +1605,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:45:26Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history-content.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 583,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m10 passed\u001b[39m\u001b[22m\u001b[90m (10)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:45:23\n\u001b[2m   Duration \u001b[22m 231ms\u001b[2m (transform 71ms, setup 0ms, import 139ms, tests 9ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:45:23Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 595,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:45:23\n\u001b[2m   Duration \u001b[22m 228ms\u001b[2m (transform 78ms, setup 0ms, import 147ms, tests 7ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:45:23Z"
+          },
+          {
+            "cmd": "grep -qE ''agent:history:content'' packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:23Z"
+          },
+          {
+            "cmd": "grep -qE ''hub:history:want'' packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:23Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+            "exit": 0,
+            "duration_ms": 2699,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:45:26Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: history.md §5. Messages <=200 per chunk, text <=16384, detail <=8192; optional fields .catch(undefined); capability constant 'history-content' in version.ts list if needed (edit only protocol.ts; export the constant from protocol.ts). Rebuild shared dist.",
       "reuse": {
