@@ -23,3 +23,6 @@ Ruling: T-015 canusetool-bridge test asserted X-Agent-Token sent; spec removes i
 ## 2026-12-16T01:45:53Z build wave 5 3/3 done (T-012 964213e, T-020 624e558, T-021 3aa48bb+exports)
 Ruling: T-021 left new protocol symbols out of index.ts; main thread added the named re-exports (T-021, round 1)
 Ruling: T-012 server.ts wiring (registerAuth db/audit) folded into T-013 notes + 1 added check
+## 2026-12-16T01:45:54Z build wave 6 start: T-013 T-016 T-022 T-023
+## 2026-12-16T01:48:03Z build wave 6 4/4 done (T-013 c8e176f, T-016 d81c7e5, T-022 f6d8329+fix, T-023 5db2c7f)
+Ruling: T-022 role CHECK lacked 'system' which T-023 emits for oversize-line skipped rows; widened on main thread before 029 ships (T-022, round 1)
