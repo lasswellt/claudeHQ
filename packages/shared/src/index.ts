@@ -147,6 +147,8 @@ export {
   type HubHistoryWantMessage,
   hubHistoryAckSchema,
   type HubHistoryAckMessage,
+  historyModelCostSchema,
+  type HistoryModelCost,
 } from './protocol.js';
 
 export {
