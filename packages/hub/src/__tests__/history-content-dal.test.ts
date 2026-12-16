@@ -160,7 +160,7 @@ describe('applyContentChunk', () => {
     const res = applyContentChunk(
       db,
       'm1',
-      chunk({ messages: [msg({ role: 'system' }), msg({ uuid: 'u3', kind: 'weird' }), msg({ uuid: 'u4' })] }),
+      chunk({ messages: [msg({ role: 'robot' }), msg({ uuid: 'u3', kind: 'weird' }), msg({ uuid: 'u4' })] }),
     );
     expect(res.applied).toBe(true);
     expect(count()).toBe(1);
