@@ -1,5 +1,5 @@
 import { scrubText, capText } from '@chq/shared';
-import type { HistoryMessage, HistoryModelCost, HistorySummary } from '@chq/shared';
+import type { HistoryMessage, HistorySummary } from '@chq/shared';
 
 /** Fields the caller knows from the filesystem, not from the transcript. */
 export interface HistoryFileMeta {
@@ -33,6 +33,8 @@ interface Usage {
   cacheCreation: number;
   thinking: number;
 }
+
+type HistoryModelCost = NonNullable<HistorySummary['modelCosts']>[number];
 
 const MODEL_COSTS_MAX = 8;
 
