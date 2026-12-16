@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import type { TranscriptMessage } from '@chq/shared/browser';
 import ConsoleConversation from '../console/Conversation.vue';
+import { useConversationStore } from '../../stores/conversation';
+import { useMachinesStore } from '../../stores/machines';
 import { useSessionsStore } from '../../stores/sessions';
 
 const props = withDefaults(defineProps<{ sessionId: string; active?: boolean }>(), {
@@ -9,12 +19,61 @@ const props = withDefaults(defineProps<{ sessionId: string; active?: boolean }>(
 });
 
 const sessionsStore = useSessionsStore();
+const conv = useConversationStore();
+const machinesStore = useMachinesStore();
+// `$route` comes from the router plugin; it is absent when the panel is mounted without one.
+const router = getCurrentInstance()?.appContext.config.globalProperties as
+  | { $route?: { query: Record<string, unknown> } }
+  | undefined;
 const messages = ref<TranscriptMessage[]>([]);
 const truncated = ref(false);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const scrollRef = ref<HTMLElement | null>(null);
 let timer: ReturnType<typeof setInterval> | null = null;
+const highlightId = ref<number | null>(null);
+// True while the newest message is in view (live tail only).
+let pinned = true;
+// Session id the stored content was last requested for, so a re-run does not fetch it twice.
+let startedFor: string | null = null;
+
+const session = computed(() => sessionsStore.sessionById.get(props.sessionId));
+/** Stored content is read once the session is known; without a session record only the live tail is tried. */
+const sessionKnown = computed(() => session.value !== undefined);
+/** The live tail needs a running agent: allowed when the machine is online or not known. */
+const canTail = computed(() => {
+  const s = session.value;
+  if (!s) return true;
+  const m = machinesStore.machineById.get(s.machine_id);
+  return m === undefined || m.status === 'online';
+});
+const storedMode = computed(
+  () => conv.sessionId === props.sessionId && conv.loaded && conv.contentState !== 'none',
+);
+const offlineEmpty = computed(
+  () =>
+    conv.sessionId === props.sessionId &&
+    conv.loaded &&
+    conv.contentState === 'none' &&
+    !canTail.value,
+);
+const shownError = computed(() => {
+  if (conv.sessionId !== props.sessionId) return error.value;
+  if (storedMode.value) return conv.error;
+  return conv.error && !conv.loaded ? conv.error : error.value;
+});
+const shownLoading = computed(
+  () => loading.value || (conv.sessionId === props.sessionId && conv.loading),
+);
+
+/** Message id from the `?message=` deep link, or null. */
+const targetId = computed<number | null>(() => {
+  const raw = router?.$route?.query.message;
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (v === undefined || v === null || v === '') return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+});
 // Size of the scroll box and of its content when last looked at (see onScroll).
 const seen = { width: 0, height: 0, content: 0 };
 
@@ -68,12 +127,69 @@ function startPolling(): void {
   }, 10_000);
 }
 
+/** Page forward until the deep-linked message is loaded, then scroll it into view and mark it. */
+async function revealTarget(): Promise<void> {
+  const id = targetId.value;
+  if (id === null || !storedMode.value) return;
+  const lastId = (): number => conv.messages[conv.messages.length - 1]?.id ?? 0;
+  while (conv.hasMore && lastId() < id && !conv.error) await conv.fetchMore();
+  if (!conv.messages.some((m) => m.id === id)) return;
+  highlightId.value = id;
+  await nextTick();
+  const box = scrollRef.value;
+  const el = box?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+  if (box && el && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ block: 'center' });
+    reflowed(box);
+  }
+}
+
+async function start(force = false): Promise<void> {
+  if (!sessionKnown.value) {
+    await load();
+    startPolling();
+    return;
+  }
+  if (!force && startedFor === props.sessionId) return;
+  startedFor = props.sessionId;
+  await conv.fetchMessages(props.sessionId);
+  if (conv.error) return;
+  if (storedMode.value) {
+    pinned = false;
+    stopPolling();
+    await revealTarget();
+  } else if (canTail.value) {
+    await load();
+    startPolling();
+  }
+}
+
+function retry(): void {
+  if (storedMode.value) void conv.fetchMore();
+  else void start(true);
+}
+
+async function refresh(): Promise<void> {
+  if (storedMode.value) {
+    await start(true);
+  } else {
+    await load();
+  }
+}
+
+function onMore(): void {
+  void conv.fetchMore();
+}
+
+function onExpand(id: number): void {
+  void conv.fetchDetail(id);
+}
+
 watch(
-  () => props.active,
-  (on) => {
+  [() => props.active, sessionKnown, () => props.sessionId],
+  ([on]) => {
     if (on) {
-      void load();
-      startPolling();
+      void start();
     } else {
       stopPolling();
     }
@@ -81,9 +197,12 @@ watch(
   { immediate: true },
 );
 
+watch(targetId, () => {
+  void revealTarget();
+});
+
 // The box is sized by the page (window height, window width, tab shown, on-screen keyboard). When it
 // was showing the newest message, keep showing it after the box or its content changes size.
-let pinned = true;
 let boxObserver: ResizeObserver | null = null;
 
 function onScroll(): void {
@@ -95,7 +214,13 @@ function onScroll(): void {
     if (pinned) el.scrollTop = el.scrollHeight;
     return;
   }
-  pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  if (storedMode.value) {
+    // Stored rows start at the top; reaching the end of what is loaded pages in the next batch.
+    if (nearBottom && conv.hasMore) void conv.fetchMore();
+    return;
+  }
+  pinned = nearBottom;
 }
 
 onMounted(() => {
@@ -115,7 +240,7 @@ onBeforeUnmount(() => {
   boxObserver = null;
 });
 
-defineExpose({ refresh: load });
+defineExpose({ refresh });
 </script>
 
 <template>
@@ -125,9 +250,9 @@ defineExpose({ refresh: load });
       <button
         type="button"
         class="conversation-panel__btn"
-        :disabled="loading"
+        :disabled="shownLoading"
         aria-label="Refresh conversation"
-        @click="load"
+        @click="refresh"
       >
         Refresh
       </button>
@@ -135,11 +260,22 @@ defineExpose({ refresh: load });
     <div ref="scrollRef" class="conversation-panel__scroll" @scroll.passive="onScroll">
       <ConsoleConversation
         :messages="messages"
-        :loading="loading"
-        :error="error"
+        :stored="storedMode ? conv.messages : undefined"
+        :loading="shownLoading"
+        :error="shownError"
         :truncated="truncated"
-        @retry="load"
+        :has-more="conv.hasMore"
+        :loading-more="conv.loadingMore"
+        :highlight-id="highlightId"
+        :detail-loading-id="conv.detailLoadingId"
+        :detail-error="conv.detailError"
+        @retry="retry"
+        @more="onMore"
+        @expand="onExpand"
       />
+      <p v-if="offlineEmpty" class="conversation-panel__note">
+        No stored conversation, and this machine is offline.
+      </p>
     </div>
     <slot />
   </section>
@@ -182,6 +318,11 @@ defineExpose({ refresh: load });
 .conversation-panel__btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.conversation-panel__note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: rgb(var(--v-theme-text-mid));
 }
 .conversation-panel__scroll {
   flex: 1 1 0;

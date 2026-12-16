@@ -1,16 +1,47 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { TranscriptMessage } from '@chq/shared/browser';
+import type { StoredMessage } from '../../stores/conversation';
+import ConsoleToolCall from './ToolCall.vue';
 
 interface Props {
   messages: TranscriptMessage[];
+  /** Stored messages; when given they replace `messages` (the live tail). */
+  stored?: StoredMessage[] | undefined;
   loading?: boolean;
   error?: string | null;
   truncated?: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  highlightId?: number | null;
+  detailLoadingId?: number | null;
+  detailError?: string | null;
 }
 
-withDefaults(defineProps<Props>(), { loading: false, error: null, truncated: false });
+const props = withDefaults(defineProps<Props>(), {
+  stored: undefined,
+  loading: false,
+  error: null,
+  truncated: false,
+  hasMore: false,
+  loadingMore: false,
+  highlightId: null,
+  detailLoadingId: null,
+  detailError: null,
+});
 
-const emit = defineEmits<{ retry: [] }>();
+const emit = defineEmits<{ retry: []; more: []; expand: [id: number] }>();
+
+const count = computed(() => (props.stored ?? props.messages).length);
+
+function isTool(m: StoredMessage): boolean {
+  return m.kind === 'tool_use' || m.kind === 'tool_result';
+}
+
+function label(m: StoredMessage): string {
+  if (m.kind === 'compact') return 'Summary';
+  return m.role === 'user' ? 'You' : 'Claude';
+}
 </script>
 
 <template>
@@ -22,11 +53,47 @@ const emit = defineEmits<{ retry: [] }>();
       {{ error }}
       <button type="button" class="conversation__retry" @click="emit('retry')">Retry</button>
     </p>
-    <p v-else-if="loading && messages.length === 0" class="conversation__note" role="status">
+    <p v-else-if="loading && count === 0" class="conversation__note" role="status">
       Loading conversation...
     </p>
-    <p v-else-if="messages.length === 0" class="conversation__note">No messages yet</p>
-    <ol v-if="messages.length > 0" class="conversation__list">
+    <p v-else-if="count === 0" class="conversation__note">No messages yet</p>
+    <ol v-if="stored && stored.length > 0" class="conversation__list">
+      <li
+        v-for="m in stored"
+        :id="`message-${m.id}`"
+        :key="m.id"
+        class="conversation__item"
+        :class="{ 'conversation__item--hit': m.id === highlightId }"
+        :data-role="m.role"
+        :data-message-id="m.id"
+      >
+        <template v-if="m.kind === 'skipped'">
+          <span class="conversation__tool">A very large entry was left out</span>
+        </template>
+        <ConsoleToolCall
+          v-else-if="isTool(m)"
+          :message="m"
+          :loading="detailLoadingId === m.id"
+          :error="detailLoadingId === null ? detailError : null"
+          @expand="(id: number) => emit('expand', id)"
+        />
+        <template v-else>
+          <div class="conversation__label">{{ label(m) }}</div>
+          <div class="conversation__text">{{ m.text }}</div>
+          <div v-if="m.truncated" class="conversation__note">Shortened when stored</div>
+        </template>
+      </li>
+    </ol>
+    <button
+      v-if="stored && hasMore"
+      type="button"
+      class="conversation__more"
+      :disabled="loadingMore"
+      @click="emit('more')"
+    >
+      {{ loadingMore ? 'Loading...' : 'Load more' }}
+    </button>
+    <ol v-if="!stored && messages.length > 0" class="conversation__list">
       <li v-for="(m, i) in messages" :key="i" class="conversation__item" :data-role="m.role">
         <template v-if="m.role === 'tool'">
           <span class="conversation__tool">{{ m.toolName ?? 'tool' }} {{ m.text }}</span>
@@ -58,6 +125,24 @@ const emit = defineEmits<{ retry: [] }>();
 }
 .conversation__item {
   min-width: 0;
+}
+.conversation__item--hit {
+  outline: 1px solid rgb(var(--v-theme-primary));
+  outline-offset: 4px;
+}
+.conversation__more {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.conversation__more:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .conversation__label {
   font-size: 13px;
