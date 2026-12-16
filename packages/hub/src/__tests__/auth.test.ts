@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { initDatabase } from '../db.js';
+import { createAuditLogger } from '../audit-log.js';
 import { assertAuthConfig, registerAuth, signSession, verifyToken } from '../auth.js';
 
 const SECRET = 'test-secret';
@@ -117,5 +119,101 @@ describe('registerAuth', () => {
     expect((await login('x')).statusCode).toBe(401);
     const out = await app.inject({ method: 'POST', url: '/api/auth/logout' });
     expect(String(out.headers['set-cookie'])).toContain('Max-Age=0');
+  });
+});
+
+describe('registerAuth with stored sessions', () => {
+  let app: FastifyInstance;
+  let db: ReturnType<typeof initDatabase>;
+  let audit: ReturnType<typeof createAuditLogger>;
+
+  beforeEach(async () => {
+    db = initDatabase(':memory:');
+    audit = createAuditLogger(db);
+    app = Fastify();
+    await registerAuth(app, { dashboardToken: TOKEN, db, audit });
+    app.get('/api/ping', async () => ({ pong: true }));
+    await app.ready();
+  });
+  afterEach(async () => {
+    await app.close();
+    db.close();
+  });
+
+  const signIn = async (ua = 'agent-a'): Promise<string> => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { token: TOKEN },
+      headers: { 'user-agent': ua },
+    });
+    return String(res.headers['set-cookie']).split(';')[0] ?? '';
+  };
+  const call = (method: 'GET' | 'POST' | 'DELETE', url: string, cookie: string, payload?: object) =>
+    app.inject({ method, url, headers: { cookie }, payload });
+  const actions = (): string[] => audit.list().map((r) => r.action);
+
+  it('stores the sign-in hashed and audits login ok and fail', async () => {
+    const cookie = await signIn();
+    await app.inject({ method: 'POST', url: '/api/auth/login', payload: { token: 'bad' } });
+    const value = cookie.split('=')[1] ?? '';
+    const row = db.prepare('SELECT token_hash FROM dashboard_sessions').get() as { token_hash: string };
+    expect(row.token_hash).not.toBe(value);
+    expect(row.token_hash).toHaveLength(64);
+    expect((await call('GET', '/api/ping', cookie)).statusCode).toBe(200);
+    expect(actions()).toEqual(expect.arrayContaining(['auth.login', 'auth.login_failed']));
+  });
+
+  it('lists sign-ins and marks the current one', async () => {
+    const a = await signIn('ua-a');
+    await signIn('ua-b');
+    const res = await call('GET', '/api/auth/sessions', a);
+    const { sessions } = res.json() as { sessions: Array<{ userAgent: string; current: boolean }> };
+    expect(sessions).toHaveLength(2);
+    expect(sessions.filter((s) => s.current).map((s) => s.userAgent)).toEqual(['ua-a']);
+  });
+
+  it('revokes one session: its cookie stops working, others keep working', async () => {
+    const a = await signIn('ua-a');
+    const b = await signIn('ua-b');
+    const list = (await call('GET', '/api/auth/sessions', a)).json() as { sessions: Array<{ id: string; userAgent: string }> };
+    const bId = list.sessions.find((s) => s.userAgent === 'ua-b')?.id ?? '';
+    expect((await call('DELETE', `/api/auth/sessions/${bId}`, a)).statusCode).toBe(200);
+    expect((await call('GET', '/api/ping', b)).statusCode).toBe(401);
+    expect((await call('GET', '/api/ping', a)).statusCode).toBe(200);
+    expect((await call('DELETE', `/api/auth/sessions/${bId}`, a)).statusCode).toBe(404);
+    expect(actions()).toContain('auth.session_revoked');
+  });
+
+  it('logout revokes the stored session and clears the cookie', async () => {
+    const a = await signIn();
+    const out = await call('POST', '/api/auth/logout', a);
+    expect(String(out.headers['set-cookie'])).toContain('Max-Age=0');
+    expect((await call('GET', '/api/ping', a)).statusCode).toBe(401);
+    expect(actions()).toContain('auth.logout');
+  });
+
+  it('logout-all with keepCurrent keeps only this session', async () => {
+    const a = await signIn('ua-a');
+    const b = await signIn('ua-b');
+    const res = await call('POST', '/api/auth/logout-all', a, { keepCurrent: true });
+    expect(res.json()).toEqual({ revoked: 1 });
+    expect((await call('GET', '/api/ping', a)).statusCode).toBe(200);
+    expect((await call('GET', '/api/ping', b)).statusCode).toBe(401);
+    expect(actions()).toContain('auth.logout_all');
+  });
+
+  it('logout-all without keepCurrent revokes everything', async () => {
+    const a = await signIn('ua-a');
+    const b = await signIn('ua-b');
+    const res = await call('POST', '/api/auth/logout-all', a, {});
+    expect(res.json()).toEqual({ revoked: 2 });
+    expect((await call('GET', '/api/ping', a)).statusCode).toBe(401);
+    expect((await call('GET', '/api/ping', b)).statusCode).toBe(401);
+  });
+
+  it('session management requires a sign-in', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/auth/sessions' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/api/auth/logout-all' })).statusCode).toBe(401);
   });
 });
