@@ -24,6 +24,25 @@ interface HealthPoint {
   active_sessions: number;
 }
 
+export interface EnrollmentCode {
+  code: string;
+  expiresAt: number;
+}
+
+export interface MachineCredential {
+  id: string;
+  kind: string;
+  prefix: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
+}
+
+async function errorFrom(res: Response): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return new Error(body?.error ?? `HTTP ${res.status}`);
+}
+
 export const useMachinesStore = defineStore('machines', () => {
   const machines = ref<MachineRecord[]>([]);
   const loading = ref(false);
@@ -93,6 +112,32 @@ export const useMachinesStore = defineStore('machines', () => {
     await Promise.all(onlineMachines.value.map((m) => fetchLoad(m.id)));
   }
 
+  /** Mint a one-time enrolment code for a machine. Throws on failure so the dialog can show it. */
+  async function createEnrollmentCode(machineId?: string): Promise<EnrollmentCode> {
+    const res = await fetch('/api/enrollment-codes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(machineId ? { machineId } : {}),
+    });
+    if (!res.ok) throw await errorFrom(res);
+    return (await res.json()) as EnrollmentCode;
+  }
+
+  async function fetchCredentials(machineId: string): Promise<MachineCredential[]> {
+    const res = await fetch(`/api/machines/${encodeURIComponent(machineId)}/credentials`);
+    if (!res.ok) throw await errorFrom(res);
+    return ((await res.json()) as { credentials: MachineCredential[] }).credentials;
+  }
+
+  /** Revoke every active credential of a machine; resolves to the number revoked. */
+  async function revokeCredentials(machineId: string): Promise<number> {
+    const res = await fetch(`/api/machines/${encodeURIComponent(machineId)}/credentials`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) throw await errorFrom(res);
+    return ((await res.json()) as { revoked: number }).revoked;
+  }
+
   function slotsFor(machineId: string): MachineSlots {
     const sessionsStore = useSessionsStore();
     const used = sessionsStore.sessions.filter(
@@ -127,6 +172,9 @@ export const useMachinesStore = defineStore('machines', () => {
     fetchLoad,
     fetchAllLoad,
     slotsFor,
+    createEnrollmentCode,
+    fetchCredentials,
+    revokeCredentials,
     handleWsMessage,
   };
 });
