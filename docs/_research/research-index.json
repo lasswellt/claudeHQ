@@ -434,5 +434,24 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-12-13_improvement-roadmap.md"
+  },
+  {
+    "slug": "wave4-data-trust",
+    "title": "Wave 4: data and trust (costs, per-machine tokens, history content, version check)",
+    "date": "2026-12-15",
+    "tags": [
+      "costs",
+      "auth",
+      "history",
+      "protocol"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-12-15_wave4-data-trust.md"
   }
 ]
