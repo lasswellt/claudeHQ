@@ -80,6 +80,32 @@ describe('readTranscript', () => {
     expect(messages[1]?.text.length).toBe(300);
   });
 
+  it('scrubs secrets from user text, assistant text and tool summaries', async () => {
+    const ghp = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+    const ant = `sk-ant-${'x9Y8z7W6v5'.repeat(4)}`;
+    await writeLines([
+      user(`push with ${ghp} now`),
+      assistant([
+        { type: 'text', text: `key is ${ant}` },
+        { type: 'tool_use', name: 'Bash', input: { command: `curl -H "Authorization: Bearer ${'t0k3n'.repeat(8)}" https://x.test` } },
+      ]),
+    ]);
+    const { messages } = await readTranscript(ID, { claudeDir: dir });
+    const all = messages.map((m) => m.text).join('\n');
+    expect(all).not.toContain(ghp);
+    expect(all).not.toContain(ant);
+    expect(all).not.toContain('t0k3n');
+    expect(all).toContain('[REDACTED]');
+    expect(messages[0]?.text).toContain('push with');
+  });
+
+  it('scrubs before capping so a token straddling the cap is not left as a prefix', async () => {
+    const ghp = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+    await writeLines([user(`${'x'.repeat(7990)} ${ghp}`)]);
+    const { messages } = await readTranscript(ID, { claudeDir: dir });
+    expect(messages[0]?.text).not.toContain('ghp_');
+  });
+
   it('returns the last `limit` messages', async () => {
     await writeLines(Array.from({ length: 10 }, (_, i) => user(`m${i}`)));
     const { messages } = await readTranscript(ID, { claudeDir: dir, limit: 3 });

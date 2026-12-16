@@ -1,7 +1,7 @@
 import { open, readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { AgentToHubMessage } from '@chq/shared';
+import { scrubText, type AgentToHubMessage } from '@chq/shared';
 
 /** Derived from the protocol: @chq/shared's index does not re-export TranscriptMessage. */
 export type TranscriptMessage = Extract<AgentToHubMessage, { type: 'agent:session:transcript' }>['messages'][number];
@@ -51,7 +51,7 @@ function summarizeToolInput(input: unknown): string {
   if (!isRecord(input)) return '';
   for (const field of SUMMARY_FIELDS) {
     const v = input[field];
-    if (typeof v === 'string' && v.length > 0) return v.replace(/\s+/g, ' ').slice(0, MAX_TOOL_SUMMARY);
+    if (typeof v === 'string' && v.length > 0) return scrubText(v).replace(/\s+/g, ' ').slice(0, MAX_TOOL_SUMMARY);
   }
   return '';
 }
@@ -76,13 +76,13 @@ function mapEntry(entry: unknown): TranscriptMessage[] {
     }
     for (const text of texts) {
       if (text.length === 0 || text.startsWith('<')) continue;
-      out.push({ role: 'user', text: text.slice(0, MAX_TEXT), ...base });
+      out.push({ role: 'user', text: scrubText(text).slice(0, MAX_TEXT), ...base });
     }
   } else if (entry.type === 'assistant' && Array.isArray(content)) {
     for (const part of content) {
       if (!isRecord(part)) continue;
       if (part.type === 'text' && typeof part.text === 'string' && part.text.length > 0) {
-        out.push({ role: 'assistant', text: part.text.slice(0, MAX_TEXT), ...base });
+        out.push({ role: 'assistant', text: scrubText(part.text).slice(0, MAX_TEXT), ...base });
       } else if (part.type === 'tool_use' && typeof part.name === 'string') {
         out.push({
           role: 'tool',
