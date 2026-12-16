@@ -47,3 +47,7 @@ Ruling: T-037 OTel token read from CHQ_HOOK_TOKEN env (set by install-agent incl
 ## 2026-12-16T01:59:47Z build wave 12 start: T-039
 ## 2026-12-16T02:02:13Z build wave 12 1/1 done (T-039 a3f7271)
 Ruling: integration pass: hard-stop test fixture moved to OTel ledger (T-036 left it on session_costs); parseSnippet/searchContent tests added; HistoryModelCost exported; Forget button added (route had no UI)
+## 2026-12-16T02:13:02Z deployed dc6305d
+Ruling: deploy: hub on dc6305d (migrations 028-030 applied, backup backup-pre-wave4-20261215-210644); both agents enrolled (last_auth=enrolled, protocol 2); live checks pass: 47k messages stored, FTS search hits, transcript cost on 273 sessions, OTel delta ingested
+Ruling: deploy: agents stay on ws://10.10.50.220:7700, not the tailnet name; Claude Code 2.1.348 blocks HTTP hooks to 100.64/10, so tailnet URL broke hooks (~3 min outage, reverted)
+Ruling: defer; LAN port 7700 stays open (hooks need the LAN address; SWAG is on br0 macvlan) and shared tokens stay allowed until Claude supervisors restart with the per-machine hook token; both are user decisions
