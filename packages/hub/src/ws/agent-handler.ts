@@ -21,6 +21,7 @@ import type { ContainerOrchestrator } from '../container-orchestrator.js';
 import { ingestHistory } from '../history-dal.js';
 import { applySnapshot, setProjectRoots } from '../projects-dal.js';
 import { linkSessions } from '../project-links.js';
+import { hasActiveCredentials } from '../machine-auth.js';
 
 const PING_INTERVAL_MS = 30000;
 
@@ -71,7 +72,20 @@ export class AgentHandler {
     this.subscriberBroadcast = fn;
   }
 
-  handleConnection(socket: WebSocket): void {
+  /** Closes a machine's live socket (e.g. 4401 after its credentials were revoked); true when one was open. */
+  disconnect(machineId: string, code: number): boolean {
+    const socket = this.agents.get(machineId);
+    if (!socket) return false;
+    socket.close(code, code === 4401 ? 'Unauthorized' : 'Forbidden');
+    return true;
+  }
+
+  /**
+   * `boundMachineId` is set when the socket authenticated with a per-machine credential: it may only
+   * register and speak for that machine. Absent means the legacy shared token.
+   */
+  handleConnection(socket: WebSocket, opts: { boundMachineId?: string } = {}): void {
+    const boundMachineId = opts.boundMachineId;
     let machineId: string | null = null;
 
     // Liveness: ping every interval; a socket that never answered the previous ping is dead.
@@ -93,10 +107,29 @@ export class AgentHandler {
         const data = JSON.parse(raw.toString()) as unknown;
         const msg = agentToHubSchema.parse(data);
 
+        // One guard for every message carrying a machineId: it must be the socket's own machine.
+        if ('machineId' in msg && typeof msg.machineId === 'string') {
+          const own = boundMachineId ?? machineId;
+          const mismatch = own !== null && msg.machineId !== own;
+          // A legacy (shared-token) socket may not register a machine that has enrolled credentials.
+          const impersonates =
+            msg.type === 'agent:register' &&
+            boundMachineId === undefined &&
+            hasActiveCredentials(this.db, msg.machineId);
+          if (mismatch || impersonates) {
+            this.app.log.warn(
+              { type: msg.type, claimed: msg.machineId, bound: own },
+              'Agent message refused: machineId does not match the authenticated machine',
+            );
+            socket.close(4403, 'Forbidden');
+            return;
+          }
+        }
+
         switch (msg.type) {
           case 'agent:register':
             machineId = msg.machineId;
-            this.handleRegister(socket, msg);
+            this.handleRegister(socket, msg, boundMachineId !== undefined ? 'enrolled' : 'shared');
             break;
           case 'agent:heartbeat':
             this.handleHeartbeat(msg);
@@ -270,7 +303,11 @@ export class AgentHandler {
     ingestHistory(this.db, msg.machineId, msg.sessions);
   }
 
-  private handleRegister(socket: WebSocket, msg: z.infer<typeof agentRegisterSchema>): void {
+  private handleRegister(
+    socket: WebSocket,
+    msg: z.infer<typeof agentRegisterSchema>,
+    authKind: 'enrolled' | 'shared',
+  ): void {
     // Clear any pending offline timer
     const timer = this.offlineTimers.get(msg.machineId);
     if (timer) {
@@ -305,6 +342,8 @@ export class AgentHandler {
       }),
       sshHost: msg.sshHost,
     });
+
+    this.db.prepare('UPDATE machines SET last_auth = ? WHERE id = ?').run(authKind, msg.machineId);
 
     this.capabilities.set(socket, new Set(msg.capabilities ?? []));
     // Old agents cannot parse hub:welcome, so only agents reporting protocol >= 2 get it.

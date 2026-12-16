@@ -4,12 +4,14 @@ import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import type Database from 'better-sqlite3';
 import { createRequire } from 'node:module';
 import { BUILD_ID_ENV, PROTOCOL_VERSION, type HubConfig } from '@chq/shared';
 import { initDatabase } from './db.js';
 import { backfillProjectLinks } from './project-links.js';
 import { resolveBackupDir, startBackupSchedule } from './backup.js';
 import { createDAL } from './dal.js';
+import { resolveMachineAuth } from './machine-auth.js';
 import { createAuditLogger } from './audit-log.js';
 import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
@@ -20,7 +22,7 @@ import { projectRoutes } from './routes/projects.js';
 import { historyRoutes } from './routes/history.js';
 import { reviewRoutes } from './routes/review.js';
 import { activityRoutes } from './routes/activity.js';
-import { hookRoutes } from './routes/hooks.js';
+import { authenticateHook, hookRoutes } from './routes/hooks.js';
 import { createAttentionEngine, createAttentionNotifier } from './attention/engine.js';
 import { createAttentionStore } from './attention/store.js';
 import { startAttentionSweeper } from './attention/sweeper.js';
@@ -51,7 +53,6 @@ import {
   assertAuthConfig,
   registerAuth,
   routedPath,
-  verifyToken,
   type AuthHandle,
 } from './auth.js';
 
@@ -167,11 +168,11 @@ export function parseHookRateLimit(raw: string | undefined): number {
 }
 
 /** True when a /hooks/ request carries the hook token (same rule as the hook routes). */
-function hookRequestAuthenticated(headers: Record<string, string | string[] | undefined>): boolean {
-  const expected = process.env.CHQ_HOOK_TOKEN;
-  if (!expected) return process.env.CHQ_INSECURE_DEV === '1';
-  const provided = headers['x-hook-token'];
-  return typeof provided === 'string' && verifyToken(provided, expected);
+function hookRequestAuthenticated(
+  db: Database.Database,
+  headers: Record<string, string | string[] | undefined>,
+): boolean {
+  return authenticateHook(db, headers) !== null;
 }
 
 export async function createServer(config: HubConfig): Promise<ReturnType<typeof Fastify>> {
@@ -270,7 +271,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     timeWindow: '1 minute',
     keyGenerator: (req) => {
       if (!routedPath(req).startsWith('/hooks/')) return `api:${req.ip}`;
-      return `${hookRequestAuthenticated(req.headers) ? 'hooks-auth' : 'hooks'}:${req.ip}`;
+      return `${hookRequestAuthenticated(db, req.headers) ? 'hooks-auth' : 'hooks'}:${req.ip}`;
     },
     allowList: (req) => !isCountedPath(routedPath(req)),
   });
@@ -307,17 +308,16 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
 
   // Agent WebSocket — token via x-agent-token header only
   app.get('/ws/agent', { websocket: true }, (socket, req) => {
-    const expectedToken = process.env.CHQ_AGENT_TOKEN;
-    if (expectedToken) {
-      const header = req.headers['x-agent-token'];
-      const provided = Array.isArray(header) ? header[0] : header;
-      if (!verifyToken(provided, expectedToken)) {
-        app.log.warn('Agent WebSocket rejected: invalid token');
-        socket.close(4401, 'Unauthorized');
-        return;
-      }
+    const header = req.headers['x-agent-token'];
+    const provided = Array.isArray(header) ? header[0] : header;
+    const result = resolveMachineAuth(db, 'agent', provided);
+    if (!result && process.env.CHQ_INSECURE_DEV !== '1') {
+      app.log.warn('Agent WebSocket rejected: invalid token');
+      socket.close(4401, 'Unauthorized');
+      return;
     }
-    agentHandler.handleConnection(socket);
+    const boundMachineId = result && 'machineId' in result ? result.machineId : undefined;
+    agentHandler.handleConnection(socket, { boundMachineId });
   });
 
   // Dashboard WebSocket (with subscribe/unsubscribe message handling)
@@ -355,7 +355,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
 
   // REST routes
   await machineRoutes(app, dal);
-  await machineAuthRoutes(app, db, auditLogger);
+  await machineAuthRoutes(app, db, auditLogger, agentHandler);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
   await projectRoutes(app, db, agentHandler, auditLogger);
   await resumeRoutes(app, dal, agentHandler, auditLogger);
@@ -376,7 +376,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     }),
   });
   agentHandler.setAttentionEngine(attentionEngine);
-  await hookRoutes(app, dal, attentionEngine);
+  await hookRoutes(app, dal, attentionEngine, db);
   await attentionRoutes(app, db, attentionEngine, {
     agentHandler,
     audit: auditLogger,

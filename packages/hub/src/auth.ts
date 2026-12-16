@@ -17,7 +17,7 @@ export function verifyToken(provided: string | undefined, expected: string): boo
   return timingSafeEqual(a, b);
 }
 
-/** Throws when required tokens are unset, unless CHQ_INSECURE_DEV=1. */
+/** Throws when the dashboard token is unset (agents and hooks may use per-machine credentials instead), unless CHQ_INSECURE_DEV=1. */
 export function assertAuthConfig(
   env: Record<string, string | undefined>,
   log?: { warn: (msg: string) => void },
@@ -26,9 +26,7 @@ export function assertAuthConfig(
     log?.warn('CHQ_INSECURE_DEV=1: dashboard authentication is DISABLED. Never use in production.');
     return;
   }
-  const missing = ['CHQ_DASHBOARD_TOKEN', 'CHQ_AGENT_TOKEN', 'CHQ_HOOK_TOKEN'].filter(
-    (k) => !env[k],
-  );
+  const missing = ['CHQ_DASHBOARD_TOKEN'].filter((k) => !env[k]);
   if (missing.length > 0) {
     throw new Error(
       `Missing required auth env: ${missing.join(', ')} (set them, or CHQ_INSECURE_DEV=1 for local dev)`,

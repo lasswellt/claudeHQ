@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import type { AuditLogger } from '../audit-log.js';
 import { LOGIN_DELAY_MS } from '../auth.js';
+import type { AgentHandler } from '../ws/agent-handler.js';
 import {
   SHARED_TOKENS_SETTING,
   createEnrollmentCode,
@@ -51,6 +52,7 @@ export async function machineAuthRoutes(
   app: FastifyInstance,
   db: Database.Database,
   audit: AuditLogger,
+  agentHandler?: Pick<AgentHandler, 'disconnect'>,
 ): Promise<void> {
   app.post('/api/enrollment-codes', async (req, reply) => {
     const parsed = createCodeSchema.safeParse(req.body ?? {});
@@ -114,6 +116,7 @@ export async function machineAuthRoutes(
   app.delete<{ Params: { id: string } }>('/api/machines/:id/credentials', async (req, reply) => {
     const revoked = revokeMachine(db, req.params.id);
     if (revoked === 0) return reply.code(404).send({ error: 'No active credentials' });
+    agentHandler?.disconnect(req.params.id, 4401);
     audit.append({
       action: 'machine.credentials_revoke',
       entityType: 'machine',
