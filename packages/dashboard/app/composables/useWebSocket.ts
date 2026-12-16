@@ -24,10 +24,10 @@ const _global = globalThis as unknown as {
 };
 
 const state = (_global.__chq_ws_state ??= ref<WsState>('disconnected') as Ref<WsState>);
-let ws: WebSocket | null = (_global.__chq_ws ?? null);
-let reconnectAttempts = (_global.__chq_ws_attempts ?? 0);
-let reconnectTimer: ReturnType<typeof setTimeout> | null = (_global.__chq_ws_timer ?? null);
-let initialized = (_global.__chq_ws_init ?? false);
+let ws: WebSocket | null = _global.__chq_ws ?? null;
+let reconnectAttempts = _global.__chq_ws_attempts ?? 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = _global.__chq_ws_timer ?? null;
+let initialized = _global.__chq_ws_init ?? false;
 const handlers = (_global.__chq_ws_handlers ??= new Map<string, Set<MessageHandler>>());
 const globalHandlers = (_global.__chq_ws_global_handlers ??= new Set<MessageHandler>());
 // Active subscriptions, keyed by resource:id. Replayed on every (re)open;
@@ -126,11 +126,12 @@ function doConnect(): void {
     _global.__chq_ws = null;
     if (event.code === 4401) {
       state.value = 'unauthorized';
-      try {
-        void navigateTo('/login');
-      } catch {
-        // navigateTo not available outside Nuxt context
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
       }
+      // Hard navigation: the route middleware caches auth state.
+      if (window.location.pathname !== '/login') window.location.assign('/login');
       return;
     }
     state.value = 'disconnected';
