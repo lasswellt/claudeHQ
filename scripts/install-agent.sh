@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Install the claudeHQ agent as a systemd USER service on a devbox.
-#   install-agent.sh --hub-url ws://10.10.50.220:7700 --machine-id devbox [--project-root ~/Projects]
+#   install-agent.sh --hub-url wss://claudehq.<tailnet>.ts.net --machine-id devbox --enroll [--project-root ~/Projects]
+#   install-agent.sh --hub-url ws://10.10.50.220:7700 --machine-id devbox   (shared tokens, legacy)
 #   install-agent.sh ... --shell-wrapper   (opt in: interactive `claude` starts inside the chq tmux server)
 #   install-agent.sh --uninstall
 # Tokens come from env CHQ_AGENT_TOKEN / CHQ_HOOK_TOKEN or an interactive prompt, never CLI args.
+# With --enroll the one-time code (env CHQ_ENROLL_CODE or prompt, never a CLI arg) is exchanged at
+# <hub>/api/enroll for this machine's own agent and hook tokens.
 set -euo pipefail
 
 DEST="$HOME/.local/share/claudehq"
@@ -25,22 +28,24 @@ die() { echo "error: $*" >&2; exit 1; }
 
 usage() {
   cat >&2 <<EOF
-usage: $0 --hub-url <ws://host:port> --machine-id <id> [--project-root <dir>] [--shell-wrapper]
+usage: $0 --hub-url <ws[s]://host[:port]> --machine-id <id> [--enroll] [--project-root <dir>] [--shell-wrapper]
        $0 --uninstall
 tokens: export CHQ_AGENT_TOKEN and CHQ_HOOK_TOKEN beforehand, or enter them at the prompt.
+--enroll: get this machine's tokens from the hub with a one-time code (CHQ_ENROLL_CODE or prompt).
 EOF
   exit 2
 }
 
 [ "$(id -u)" -ne 0 ] || die "refusing to run as root (Claude Code rejects bypass-permissions as root and the agent must use the user's ~/.claude)"
 
-hub_url="" machine_id="" project_root="$HOME/Projects" uninstall=0 shell_wrapper=0
+hub_url="" machine_id="" project_root="$HOME/Projects" uninstall=0 shell_wrapper=0 enroll=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --hub-url) [ $# -ge 2 ] || usage; hub_url="$2"; shift 2 ;;
     --machine-id) [ $# -ge 2 ] || usage; machine_id="$2"; shift 2 ;;
     --project-root) [ $# -ge 2 ] || usage; project_root="$2"; shift 2 ;;
     --shell-wrapper) shell_wrapper=1; shift ;;
+    --enroll) enroll=1; shift ;;
     --uninstall) uninstall=1; shift ;;
     -h|--help) usage ;;
     *) usage ;;
@@ -87,11 +92,38 @@ project_root="${project_root/#\~/$HOME}"
 [[ "$hub_url" =~ ^[A-Za-z0-9:/._-]+$ ]] || die "--hub-url contains unsupported characters"
 [[ "$project_root" =~ ^[A-Za-z0-9/._\ -]+$ ]] || die "--project-root contains unsupported characters"
 
-# Tokens: env first, otherwise prompt without echo.
-agent_token="${CHQ_AGENT_TOKEN:-}"
-hook_token="${CHQ_HOOK_TOKEN:-}"
-if [ -z "$agent_token" ]; then read -rsp "CHQ_AGENT_TOKEN: " agent_token; echo; fi
-if [ -z "$hook_token" ]; then read -rsp "CHQ_HOOK_TOKEN: " hook_token; echo; fi
+# Tokens: --enroll exchanges a one-time code at the hub; otherwise env first, then a prompt without echo.
+if [ "$enroll" -eq 1 ]; then
+  command -v node >/dev/null || die "node not found on PATH"
+  enroll_code="${CHQ_ENROLL_CODE:-}"
+  if [ -z "$enroll_code" ]; then read -rsp "Enrolment code: " enroll_code; echo; fi
+  [[ "$enroll_code" =~ ^[A-Za-z0-9\ -]{1,64}$ ]] || die "enrolment code missing or malformed"
+  # ws:// -> http://, wss:// -> https://. Code and ids go via env, never argv; the reply is never printed.
+  http_url="http${hub_url#ws}"
+  enrolled="$(CHQ_ENROLL_CODE="$enroll_code" CHQ_ENROLL_MACHINE="$machine_id" CHQ_ENROLL_URL="${http_url%/}/api/enroll" node -e '
+const { CHQ_ENROLL_CODE: code, CHQ_ENROLL_MACHINE: machineId, CHQ_ENROLL_URL: url } = process.env;
+(async () => {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, machineId }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) { console.error("enrol failed: hub answered HTTP " + res.status + (res.status === 401 ? " (code invalid, expired or already used)" : "")); process.exit(1); }
+  const { agentToken, hookToken } = await res.json();
+  if (typeof agentToken !== "string" || typeof hookToken !== "string") { console.error("enrol failed: unexpected hub reply"); process.exit(1); }
+  process.stdout.write(agentToken + "\n" + hookToken + "\n");
+})().catch((e) => { console.error("enrol failed: " + (e && e.message ? e.message : "request error")); process.exit(1); });
+')" || die "enrolment failed"
+  agent_token="$(printf '%s\n' "$enrolled" | sed -n 1p)"
+  hook_token="$(printf '%s\n' "$enrolled" | sed -n 2p)"
+  unset enrolled enroll_code
+else
+  agent_token="${CHQ_AGENT_TOKEN:-}"
+  hook_token="${CHQ_HOOK_TOKEN:-}"
+  if [ -z "$agent_token" ]; then read -rsp "CHQ_AGENT_TOKEN: " agent_token; echo; fi
+  if [ -z "$hook_token" ]; then read -rsp "CHQ_HOOK_TOKEN: " hook_token; echo; fi
+fi
 [ -n "$agent_token" ] && [ -n "$hook_token" ] || die "both tokens are required"
 # Values land unquoted in systemd env files and single-quoted in shell; keep them to a safe charset.
 for t in "$agent_token" "$hook_token"; do

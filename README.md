@@ -320,11 +320,16 @@ Compose refuses to start if `CHQ_DASHBOARD_TOKEN`, `CHQ_AGENT_TOKEN`, `CHQ_HOOK_
 
 ```bash
 # On the devbox, from a claudeHQ checkout
-export CHQ_AGENT_TOKEN=... CHQ_HOOK_TOKEN=...   # or enter them at the prompt; never pass tokens as args
+# Preferred: enrol with a one-time code (Settings > Machines > Add / re-enrol machine), over the tailnet URL
+CHQ_ENROLL_CODE=K7QD-M2XP-9H scripts/install-agent.sh --hub-url wss://claudehq.<tailnet>.ts.net --machine-id devbox --enroll --project-root ~/Projects
+# Legacy: shared tokens (or enter them at the prompt); never pass tokens or codes as args
+export CHQ_AGENT_TOKEN=... CHQ_HOOK_TOKEN=...
 scripts/install-agent.sh --hub-url ws://<hub-lan-ip>:7700 --machine-id devbox --project-root ~/Projects
 claude daemon stop                               # so background sessions pick up the hook env
 journalctl --user -u chq-agent -f
 ```
+
+With `--enroll` the script reads the code from `CHQ_ENROLL_CODE` or a prompt (never a CLI arg), POSTs it with `--machine-id` to `<hub https url>/api/enroll` (`wss://` becomes `https://`), and writes the returned per-machine agent and hook tokens to the same env files. Codes are single use and expire after 10 minutes; re-enrolling rotates the machine's tokens. Without `--enroll` the shared tokens keep working while the hub allows them.
 
 The script copies the source to `~/.local/share/claudehq` and builds `@chq/agent`. It writes `~/.chq/config.json` (no secrets) and `~/.config/chq/agent.env` (0600), then installs `deploy/systemd/chq-agent.service`, enables linger, and restarts the service. It also exports `CHQ_HOOK_TOKEN`/`CHQ_MACHINE_ID` to every Claude process: systemd `environment.d`, `~/.bashrc`, and `~/.ssh/environment` for non-interactive `ssh devbox claude --bg ...`, which needs `PermitUserEnvironment` in sshd. Running it again upgrades in place. `--uninstall` removes the unit and env files but leaves the hooks in `~/.claude/settings.json`, and prints the command that removes them. The unit uses `KillMode=process` and no `PrivateTmp`, so a `claude daemon` and its background sessions survive agent restarts and stay reachable from SSH shells.
 
