@@ -70,7 +70,7 @@ export function createDAL(db: Database.Database) {
     'UPDATE machines SET status = ?, last_seen = ? WHERE id = ?',
   );
   const updateMachineHeartbeatStmt = db.prepare(
-    'UPDATE machines SET last_seen = ?, meta = ? WHERE id = ?',
+    "UPDATE machines SET last_seen = ?, meta = json_patch(COALESCE(meta, '{}'), ?) WHERE id = ?",
   );
 
   // ── Sessions ────────────────────────────────────────────────
@@ -357,6 +357,7 @@ export function createDAL(db: Database.Database) {
       updateMachineStatusStmt.run(status, lastSeen, id);
     },
 
+    /** Merges `meta` (JSON object) into the stored meta so register-time facts survive heartbeats. */
     updateMachineHeartbeat(id: string, lastSeen: number, meta: string): void {
       updateMachineHeartbeatStmt.run(lastSeen, meta, id);
     },
@@ -721,7 +722,7 @@ function parseMachineRow(row: Record<string, unknown>): MachineRecord {
     max_sessions: row.max_sessions as number,
     ssh_host: (row.ssh_host as string | null) ?? null,
     meta: row.meta
-      ? (JSON.parse(row.meta as string) as { version: string; os: string; arch: string })
+      ? (JSON.parse(row.meta as string) as MachineRecord['meta'])
       : undefined,
   };
 }

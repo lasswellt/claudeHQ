@@ -3,6 +3,9 @@ import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
 import {
+  MIN_AGENT_PROTOCOL,
+  PROTOCOL_VERSION,
+  BUILD_ID_ENV,
   agentToHubSchema,
   type agentHistoryIndexSchema,
   type agentProjectsSchema,
@@ -215,6 +218,17 @@ export class AgentHandler {
     return true;
   }
 
+  /** Sends only when the agent is connected and announced `capability` at register. */
+  sendToAgentIfCapable(
+    machineId: string,
+    capability: string,
+    msg: HubToAgentMessage,
+  ): 'sent' | 'offline' | 'unsupported' {
+    if (!this.agents.has(machineId)) return 'offline';
+    if (!this.hasCapability(machineId, capability)) return 'unsupported';
+    return this.sendToAgent(machineId, msg) ? 'sent' : 'offline';
+  }
+
   /** True when the machine's current socket announced `capability` at register. */
   hasCapability(machineId: string, capability: string): boolean {
     const socket = this.agents.get(machineId);
@@ -262,16 +276,45 @@ export class AgentHandler {
 
     this.agents.set(msg.machineId, socket);
 
+    const protocolVersion = msg.protocolVersion ?? 1;
+    const outdated = protocolVersion < PROTOCOL_VERSION;
+    if (protocolVersion < MIN_AGENT_PROTOCOL) {
+      this.app.log.warn(
+        { machineId: msg.machineId, protocolVersion, min: MIN_AGENT_PROTOCOL },
+        'Agent protocol below minimum',
+      );
+    }
+
     this.dal.upsertMachine({
       id: msg.machineId,
       lastSeen: Math.floor(Date.now() / 1000),
       status: 'online',
       maxSessions: msg.maxSessions,
-      meta: JSON.stringify({ version: msg.version, os: msg.os, arch: process.arch }),
+      meta: JSON.stringify({
+        version: msg.version,
+        os: msg.os,
+        arch: msg.arch ?? 'unknown',
+        buildId: msg.buildId,
+        protocolVersion,
+        capabilities: msg.capabilities ?? [],
+        outdated,
+      }),
       sshHost: msg.sshHost,
     });
 
     this.capabilities.set(socket, new Set(msg.capabilities ?? []));
+    // Old agents cannot parse hub:welcome, so only agents reporting protocol >= 2 get it.
+    if (protocolVersion >= 2) {
+      const hubBuildId = process.env[BUILD_ID_ENV];
+      socket.send(
+        JSON.stringify({
+          type: 'hub:welcome',
+          protocolVersion: PROTOCOL_VERSION,
+          minAgentProtocol: MIN_AGENT_PROTOCOL,
+          ...(hubBuildId ? { hubBuildId: hubBuildId.slice(0, 64) } : {}),
+        } satisfies HubToAgentMessage),
+      );
+    }
     if (msg.projectRoots) setProjectRoots(this.db, msg.machineId, msg.projectRoots);
 
     const registeredMachine = this.dal.getMachine(msg.machineId);
