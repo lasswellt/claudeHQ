@@ -26,3 +26,7 @@ Ruling: T-012 server.ts wiring (registerAuth db/audit) folded into T-013 notes +
 ## 2026-12-16T01:45:54Z build wave 6 start: T-013 T-016 T-022 T-023
 ## 2026-12-16T01:48:03Z build wave 6 4/4 done (T-013 c8e176f, T-016 d81c7e5, T-022 f6d8329+fix, T-023 5db2c7f)
 Ruling: T-022 role CHECK lacked 'system' which T-023 emits for oversize-line skipped rows; widened on main thread before 029 ships (T-022, round 1)
+## 2026-12-16T01:48:03Z build wave 7 start: T-018 T-024 T-025 T-026
+## 2026-12-16T01:50:26Z build wave 7 4/4 done (T-018 a945423, T-024 ddcf5c6+fix, T-025 fea6e89, T-026 0614504+wiring)
+Ruling: T-026 server.ts historyRoutes lacked db; main thread wired it + added check (T-026, round 1)
+Ruling: T-024 refusal chunks carry headHash ''; hub DAL now keeps stored head_hash on '' to avoid a re-pull loop (T-024, round 1)
