@@ -64,6 +64,9 @@ services:
     build:
       context: ${CHQ_SRC_DIR}
       dockerfile: Dockerfile.hub
+      args:
+        # .git is not in the build context; export CHQ_BUILD_ID=$(git rev-parse --short HEAD) before `up --build`.
+        CHQ_BUILD_ID: ${CHQ_BUILD_ID:-dev}
     image: chq-hub:local
     container_name: claudehq-hub
     network_mode: service:tailscale

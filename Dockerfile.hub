@@ -46,6 +46,8 @@ FROM node:24-bookworm-slim AS runtime
 RUN corepack enable
 WORKDIR /app
 
+ARG CHQ_BUILD_ID=dev
+ENV CHQ_BUILD_ID=$CHQ_BUILD_ID
 ENV NODE_ENV=production
 ENV NODE_OPTIONS="--max-old-space-size=384"
 

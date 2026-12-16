@@ -4,7 +4,8 @@ import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import type { HubConfig } from '@chq/shared';
+import { createRequire } from 'node:module';
+import { BUILD_ID_ENV, PROTOCOL_VERSION, type HubConfig } from '@chq/shared';
 import { initDatabase } from './db.js';
 import { backfillProjectLinks } from './project-links.js';
 import { resolveBackupDir, startBackupSchedule } from './backup.js';
@@ -292,9 +293,12 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   }
 
   // Health endpoint
+  const hubVersion = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
   app.get('/health', async () => ({
     status: 'ok',
-    version: '0.1.0',
+    version: hubVersion,
+    buildId: process.env[BUILD_ID_ENV] ?? 'dev',
+    protocolVersion: PROTOCOL_VERSION,
     uptime: process.uptime(),
     machines: dal.listMachines().length,
     connectedAgents: agentHandler.getConnectedAgentIds().length,

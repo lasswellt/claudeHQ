@@ -106,6 +106,8 @@ claude_bin="$(command -v claude)" || die "claude not found on PATH"
 command -v corepack >/dev/null || die "corepack not found (ships with node)"
 
 # Install the source tree
+# .git is not copied, so capture the commit before the tar.
+build_id="$(git -C "$SRC_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 if [ "$SRC_DIR" != "$DEST" ]; then
   mkdir -p "$DEST"
   tar -C "$SRC_DIR" --exclude=./.git --exclude=node_modules --exclude=dist --exclude=.turbo --exclude=.nuxt --exclude=.output -cf - . \
@@ -124,6 +126,10 @@ fi
   corepack pnpm turbo build --filter='@chq/agent...'
 )
 [ -f "$DEST/packages/agent/dist/cli.js" ] || die "build did not produce packages/agent/dist/cli.js"
+node -e '
+const [out, buildId] = process.argv.slice(1);
+require("node:fs").writeFileSync(out, JSON.stringify({ buildId }) + "\n");
+' "$DEST/packages/agent/dist/build-info.json" "$build_id"
 
 umask 077
 mkdir -p "$CHQ_DIR" "$CFG_DIR" "$(dirname "$ENVD_FILE")" "$UNIT_DIR"
