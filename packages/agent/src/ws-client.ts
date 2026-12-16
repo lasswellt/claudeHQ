@@ -175,6 +175,14 @@ export class WsClient extends EventEmitter {
     });
   }
 
+  /**
+   * Bytes queued on the socket and not yet written out; content sync ('history-content')
+   * waits for this to drain before it sends the next chunk.
+   */
+  get bufferedAmount(): number {
+    return this.ws?.bufferedAmount ?? 0;
+  }
+
   send(msg: AgentToHubMessage): void {
     if (this._state !== 'connected' || !this.ws) {
       this.emit('sendFailed', msg);

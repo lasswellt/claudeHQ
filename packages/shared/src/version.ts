@@ -5,7 +5,7 @@ export const PROTOCOL_VERSION = 2;
 export const MIN_AGENT_PROTOCOL = 1;
 
 /** Fine-grained feature flags an agent can advertise in agent:register. */
-export const AGENT_CAPABILITIES = ['projects', 'history', 'resume', 'resync'] as const;
+export const AGENT_CAPABILITIES = ['projects', 'history', 'resume', 'resync', 'history-content'] as const;
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
 
 /** Environment variable carrying the git sha a hub or agent was built from. */

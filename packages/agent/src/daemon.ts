@@ -35,6 +35,8 @@ import { readTranscript, readTranscriptLaunchCwd, type TranscriptMessage } from 
 import { WsClient, readPackageVersion, readBuildId } from './ws-client.js';
 import { ProjectSync } from './project-sync.js';
 import { HistoryScanner } from './history-scanner.js';
+import { HistoryContentSender } from './history-content-sender.js';
+import { readContentChunk } from './history-worker.js';
 import { readStartFacts, readEndDiff } from './session-facts.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -163,6 +165,8 @@ export class Daemon {
   private readonly historyScanner = new HistoryScanner();
   private historyTimer: ReturnType<typeof setInterval> | null = null;
   private historyRunning = false;
+  /** Answers hub:history:want one acked chunk at a time (capability 'history-content'). */
+  private readonly historyContent: HistoryContentSender;
   /** True until a full inventory has been delivered; set again on every (re)connect and on a failed send. */
   private historyNeedFull = true;
   private readonly recorders = new Map<string, Recorder>();
@@ -225,6 +229,23 @@ export class Daemon {
       send: (msg) => this.wsClient.send(msg),
       log,
     });
+    this.historyContent = new HistoryContentSender({
+      machineId: config.machineId,
+      lookup: (sessionId) => {
+        const found = this.historyScanner.fullInventory().find((s) => s.sessionId === sessionId);
+        return found ? { path: found.path, entrypoint: found.entrypoint } : undefined;
+      },
+      read: readContentChunk,
+      send: (msg) => {
+        if (this.wsClient.state !== 'connected') return false;
+        this.wsClient.send(msg);
+        return true;
+      },
+      bufferedAmount: () => this.wsClient.bufferedAmount,
+      now: () => Date.now(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      onError: (err, sessionId) => log.warn({ err, sessionId }, 'History content chunk failed'),
+    });
   }
 
   async start(): Promise<void> {
@@ -264,6 +285,7 @@ export class Daemon {
     });
 
     this.pool.on('session:output', (sessionId: string, chunks: OutputChunk[]) => {
+      this.historyContent.noteTerminalActivity();
       this.wsClient.send({
         type: 'agent:session:output',
         sessionId,
@@ -387,6 +409,7 @@ export class Daemon {
 
     // Attached agent-view sessions → hub (live output reuses agent:session:output)
     this.attachPool.on('output', (sessionId: string, chunks: OutputChunk[]) => {
+      this.historyContent.noteTerminalActivity();
       this.wsClient.send({ type: 'agent:session:output', sessionId, chunks });
     });
     this.attachPool.on('detached', (sessionId: string, reason: DetachReason) => {
@@ -431,6 +454,7 @@ export class Daemon {
         this.stopBgSync();
         this.projectSync.stop();
         this.stopHistorySync();
+        this.historyContent.cancel();
       }
     });
 
@@ -533,6 +557,7 @@ export class Daemon {
         void this.handleBgStart(msg);
         break;
       case 'hub:bg:attach':
+        this.historyContent.noteTerminalActivity();
         void this.handleBgAttach(msg);
         break;
       case 'hub:bg:detach':
@@ -574,6 +599,12 @@ export class Daemon {
       case 'hub:workspace:provision':
       case 'hub:workspace:cleanup':
         log.info({ type: msg.type }, 'Workspace commands not yet implemented in daemon');
+        break;
+      case 'hub:history:want':
+        this.historyContent.handleWant(msg);
+        break;
+      case 'hub:history:ack':
+        this.historyContent.handleAck(msg);
         break;
       // Approval decision is handled by the approvals bridge, not here
       case 'hub:approval:decision':
