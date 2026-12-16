@@ -2,6 +2,7 @@ import { readdirSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
 import type Database from 'better-sqlite3';
+import { forgetContent } from './history-content-dal.js';
 
 export interface RetentionConfig {
   maxAgeDays: number;
@@ -103,4 +104,42 @@ export function cleanupAuthRecords(
       .run(cutoff, cutoff).changes,
   }));
   return tx();
+}
+
+export interface ContentCaps {
+  maxTotalBytes: number;
+  maxPerSessionBytes: number;
+}
+
+/**
+ * Keeps stored conversation content under its caps. Sessions over the per-session cap are pruned
+ * first, then the oldest sessions go until the total fits. Pruned sessions get content_state 'pruned'.
+ * Returns the ids pruned.
+ */
+export function pruneContent(db: Database.Database, caps: ContentCaps): string[] {
+  const pruned: string[] = [];
+  for (const r of db
+    .prepare('SELECT id FROM sessions WHERE content_bytes > ?')
+    .all(caps.maxPerSessionBytes) as Array<{ id: string }>) {
+    forgetContent(db, r.id);
+    pruned.push(r.id);
+  }
+  let total = (
+    db.prepare('SELECT COALESCE(SUM(content_bytes), 0) AS n FROM sessions').get() as { n: number }
+  ).n;
+  if (total > caps.maxTotalBytes) {
+    const oldest = db
+      .prepare(
+        `SELECT id, content_bytes FROM sessions WHERE content_bytes > 0
+         ORDER BY COALESCE(last_message_at, ended_at, started_at, created_at) ASC, id ASC`,
+      )
+      .all() as Array<{ id: string; content_bytes: number }>;
+    for (const r of oldest) {
+      if (total <= caps.maxTotalBytes) break;
+      forgetContent(db, r.id);
+      pruned.push(r.id);
+      total -= r.content_bytes;
+    }
+  }
+  return pruned;
 }

@@ -39,6 +39,9 @@ export const hubConfigSchema = z.object({
   // CAP-047 / story 019-004: recordings retention. 0 disables.
   recordingsMaxAgeDays: z.number().default(30),
   recordingsMaxSizeGb: z.number().default(10),
+  // Conversation content pulled from agents: total cap (oldest sessions pruned first) and per-session cap, in MB.
+  historyContentMaxMb: z.number().default(2048),
+  historyContentMaxPerSessionMb: z.number().default(8),
   // Feature flags (CHQ_HUB_FEATURES_* env). Default on so existing installs are unchanged.
   featuresContainers: z.boolean().default(true),
   featuresGithub: z.boolean().default(true),

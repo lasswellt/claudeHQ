@@ -47,7 +47,7 @@ import { sessionDiscoveryRoutes } from './routes/session-discovery.js';
 import { createEnforcementSweeper } from './scheduler/enforcement.js';
 import { createFilesystemSdkClient } from './services/agent-sdk-client.js';
 import { createTelemetryFromEnv } from './costs/telemetry.js';
-import { cleanupAuthRecords, startRetentionCron } from './retention.js';
+import { cleanupAuthRecords, pruneContent, startRetentionCron } from './retention.js';
 import { pruneApprovalHistory } from './approvals/history-retention.js';
 import {
   assertAuthConfig,
@@ -301,7 +301,8 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     : { isAuthenticated: () => true };
 
   // WebSocket support
-  await app.register(fastifyWebsocket);
+  // Recording uploads reach ~64 MiB per frame (1000 x 64 KiB); 72 MiB leaves headroom without the ws default of 100 MiB.
+  await app.register(fastifyWebsocket, { options: { maxPayload: 72 * 1024 * 1024 } });
 
   // Serve dashboard static files
   if (config.dashboardStaticPath && existsSync(config.dashboardStaticPath)) {
@@ -484,6 +485,13 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
       dashboardHandler.closeRevoked(isDashboardSessionLive);
       if (authCleaned.sessions + authCleaned.codes > 0) {
         app.log.info(authCleaned, 'Auth records retention sweep');
+      }
+      const contentPruned = pruneContent(db, {
+        maxTotalBytes: config.historyContentMaxMb * 1024 * 1024,
+        maxPerSessionBytes: config.historyContentMaxPerSessionMb * 1024 * 1024,
+      });
+      if (contentPruned.length > 0) {
+        app.log.info({ sessions: contentPruned.length }, 'History content retention sweep');
       }
       const deleted = pruneApprovalHistory(db, approvalHistoryDays);
       app.log.info(
