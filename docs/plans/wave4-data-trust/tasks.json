@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "wave4-data-trust",
-  "updated": "2026-12-16T01:42:44Z",
+  "updated": "2026-12-16T01:44:28Z",
   "tasks": [
     {
       "id": "T-001",
@@ -829,11 +829,81 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:44:28Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-binding.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 726,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:44:23\n\u001b[2m   Duration \u001b[22m 407ms\u001b[2m (transform 107ms, setup 0ms, import 199ms, tests 134ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:44:24Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-handler-reconnect.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 705,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:44:24\n\u001b[2m   Duration \u001b[22m 398ms\u001b[2m (transform 105ms, setup 0ms, import 196ms, tests 131ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:44:24Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/auth.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1050,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m21 passed\u001b[39m\u001b[22m\u001b[90m (21)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:44:25\n\u001b[2m   Duration \u001b[22m 740ms\u001b[2m (transform 36ms, setup 0ms, import 94ms, tests 571ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:44:26Z"
+          },
+          {
+            "cmd": "grep -qE 'boundMachineId' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:26Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2390,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:28Z"
+          },
+          {
+            "cmd": "grep -qE 'hookRoutes[(]app, *dal, *attentionEngine, *db' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:28Z"
+          },
+          {
+            "cmd": "grep -q 'authenticateHook' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:28Z"
+          },
+          {
+            "cmd": "grep -q 'disconnect' packages/hub/src/routes/machine-auth.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:28Z"
+          },
+          {
+            "cmd": "grep -q 'last_auth' packages/hub/src/ws/agent-handler.ts packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:28Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: auth.md §2 binding rules, §5 T5. 4403 on mismatch; legacy (shared-token) socket may not register a machine with active credentials; one machineId guard before the switch; agentHandler.disconnect(machineId, code); record machines.last_auth. assertAuthConfig no longer requires CHQ_AGENT_TOKEN/CHQ_HOOK_TOKEN. ALSO (from T-011): in server.ts pass db as the 4th arg to hookRoutes so machine hook tokens work, and make hookRequestAuthenticated use authenticateHook(db, headers) from routes/hooks.ts. ALSO (from T-009): scope+packages/hub/src/routes/machine-auth.ts so DELETE /api/machines/:id/credentials calls agentHandler.disconnect(machineId, 4401); write machines.last_auth ('enrolled'|'shared') on register.",
       "reuse": {
@@ -1033,11 +1103,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:43:25Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q -- '--enroll' scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:25Z"
+          },
+          {
+            "cmd": "grep -qE 'CHQ_ENROLL_CODE' scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:25Z"
+          },
+          {
+            "cmd": "bash -n scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:25Z"
+          },
+          {
+            "cmd": "grep -qE 'enroll' README.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:25Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: auth.md §2 step 2, §4. Code from a prompt or CHQ_ENROLL_CODE, never a CLI arg. POST via node fetch to <hub https url>/api/enroll. Writes the same env files as today. Keep working without --enroll (shared token).",
       "reuse": {
@@ -1076,11 +1181,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:43:52Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/ws-client-close.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 514,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:43:50\n\u001b[2m   Duration \u001b[22m 189ms\u001b[2m (transform 54ms, setup 0ms, import 111ms, tests 6ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:43:50Z"
+          },
+          {
+            "cmd": "grep -qE '4403' packages/agent/src/ws-client.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:50Z"
+          },
+          {
+            "cmd": "! grep -qi 'x-agent-token' packages/agent/src/approvals/canusetool-bridge.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:50Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1403,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:52Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: auth.md §1 (canusetool-bridge.ts:100 sends X-Agent-Token nobody checks; no callers), §5 T10.",
       "reuse": {
@@ -1166,11 +1306,46 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:44:03Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/machine/__tests__/enroll-dialog.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 749,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:43:55\n\u001b[2m   Duration \u001b[22m 379ms\u001b[2m (transform 93ms, setup 0ms, import 144ms, tests 31ms, environment 133ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:43:56Z"
+          },
+          {
+            "cmd": "grep -q 'EnrollDialog' 'packages/dashboard/app/pages/machines/[id].vue'",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:56Z"
+          },
+          {
+            "cmd": "grep -qE 'createEnrollmentCode' packages/dashboard/app/stores/machines.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:43:56Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 6935,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:44:03Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: auth.md §5 T12. Revoke behind a confirm. Show the install command with the code placeholder.",
       "reuse": {

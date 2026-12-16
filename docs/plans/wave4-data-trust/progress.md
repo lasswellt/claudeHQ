@@ -15,3 +15,7 @@ Ruling: T-007 scope+packages/shared/src/types.ts to widen MachineRecord.meta (T-
 Ruling: T-005 needed ws-client.ts to advertise 'resync'; main thread made the one-line change (capabilities from AGENT_CAPABILITIES) (T-005, round 1)
 Ruling: T-006 marks lost sessions failed with a 'Lost:' outcome_summary (no 'lost' status in shared); accepted Tier 2 (T-006, round 1)
 Ruling: T-009 revoke-closes-socket and last_auth folded into T-010 with scope+routes/machine-auth.ts and 2 added checks
+## 2026-12-16T01:42:44Z build wave 4 start: T-010 T-014 T-015 T-017
+## 2026-12-16T01:44:33Z build wave 4 4/4 done (T-010 51295ed+test, T-014 7ec7d8b, T-015 d70024f+test, T-017 413da55)
+Ruling: T-010 auth.test.ts asserted CHQ_HOOK_TOKEN required; spec makes shared agent/hook tokens optional, assertion updated on main thread (T-010, round 1)
+Ruling: T-015 canusetool-bridge test asserted X-Agent-Token sent; spec removes it, test inverted to never-sent (T-015, round 1)
