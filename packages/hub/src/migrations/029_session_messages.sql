@@ -12,7 +12,7 @@ CREATE TABLE session_messages (
   line_offset INTEGER NOT NULL,
   block INTEGER NOT NULL,
   ts INTEGER,
-  role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
   kind TEXT NOT NULL CHECK (kind IN ('prompt', 'text', 'tool_use', 'tool_result', 'compact', 'skipped')),
   tool_name TEXT,
   text TEXT NOT NULL DEFAULT '',

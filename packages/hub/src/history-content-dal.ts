@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3';
 import { scrubText } from '@chq/shared';
 import type { AgentHistoryContentMessage, HistoryMessage } from '@chq/shared';
 
-const ROLES: ReadonlySet<string> = new Set(['user', 'assistant']);
+const ROLES: ReadonlySet<string> = new Set(['user', 'assistant', 'system']);
 const KINDS: ReadonlySet<string> = new Set([
   'prompt',
   'text',
