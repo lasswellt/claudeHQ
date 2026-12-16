@@ -33,3 +33,7 @@ Ruling: T-024 refusal chunks carry headHash ''; hub DAL now keeps stored head_ha
 ## 2026-12-16T01:50:26Z build wave 8 start: T-027 T-028 T-030 T-031
 ## 2026-12-16T01:52:39Z build wave 8 4/4 done (T-027 dfca2c3, T-028 fb2cbfa, T-030 02de1c2, T-031 ebe4ea3)
 Ruling: T-030 ?message deep link folded into T-029 notes + 1 check; parseSnippet test deferred to integration pass
+## 2026-12-16T01:52:39Z build wave 9 start: T-029 T-032 T-033
+## 2026-12-16T01:56:36Z build wave 9 3/3 done (T-029 dd66b11, T-032 f9b829b+90f0900, T-033 1844017)
+Ruling: T-033 added metric column to cost_ledger unique key so OTel token types in one interval do not collide; accepted Tier 2 (T-033, round 1)
+Ruling: T-029 deep link pages forward until the target loads (no 'around' route); accepted for now (T-029, round 1)
