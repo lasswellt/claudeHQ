@@ -41,3 +41,6 @@ Ruling: T-029 deep link pages forward until the target loads (no 'around' route)
 ## 2026-12-16T01:58:06Z build wave 10 3/3 done (T-034 b15a955, T-035 13012f3, T-036 7255183)
 Ruling: T-034 removed history-dal test assertion 'no session_costs after ingest'; spec now records transcript cost, so the assertion was contradicted, not weakened (T-034, round 1)
 Ruling: T-036 per-session cap falls back to non-transcript session_costs when claude_session_id is unknown; accepted Tier 2 (T-036, round 1)
+## 2026-12-16T01:58:06Z build wave 11 start: T-037 T-038
+## 2026-12-16T01:59:47Z build wave 11 2/2 done (T-037 28f1b7e, T-038 ff6a346)
+Ruling: T-037 OTel token read from CHQ_HOOK_TOKEN env (set by install-agent incl. --enroll) via a 0600 headers-helper file; accepted Tier 2 (T-037, round 1)

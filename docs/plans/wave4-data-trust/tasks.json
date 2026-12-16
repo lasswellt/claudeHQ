@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "wave4-data-trust",
-  "updated": "2026-12-16T01:58:06Z",
+  "updated": "2026-12-16T01:59:43Z",
   "tasks": [
     {
       "id": "T-001",
@@ -2972,11 +2972,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:59:28Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/otel-env.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 461,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:59:26\n\u001b[2m   Duration \u001b[22m 126ms\u001b[2m (transform 31ms, setup 0ms, import 42ms, tests 10ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:59:26Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/hooks-config.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 466,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:59:26\n\u001b[2m   Duration \u001b[22m 124ms\u001b[2m (transform 32ms, setup 0ms, import 41ms, tests 8ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:59:26Z"
+          },
+          {
+            "cmd": "grep -qE 'otelHeadersHelper' packages/agent/src/hooks-config.ts packages/agent/src/otel-env.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:59:26Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1521,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:59:28Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: costs.md §2.2. Non-secret vars in ~/.claude/settings.json env (CLAUDE_CODE_ENABLE_TELEMETRY, OTEL_METRICS_EXPORTER=otlp, OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json, OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, OTEL_METRIC_EXPORT_INTERVAL=15000) plus otelHeadersHelper -> agent-installed script reading a 0600 token file. PTY sessions also get the env at spawn. removeHooksConfig removes what it owns.",
       "reuse": {
@@ -3015,11 +3050,46 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:59:43Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/costs-routes.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 616,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:59:33\n\u001b[2m   Duration \u001b[22m 303ms\u001b[2m (transform 52ms, setup 0ms, import 111ms, tests 119ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:59:33Z"
+          },
+          {
+            "cmd": "grep -qE '/api/costs/by-project' packages/hub/src/routes/costs.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:59:33Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2599,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:59:36Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 6885,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:59:43Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: costs.md §4.2 reporting, §4.3 T9. Group by COALESCE(incurred_at, created_at); /api/costs/by-project via sessions.project_id; source column in export.",
       "reuse": {
