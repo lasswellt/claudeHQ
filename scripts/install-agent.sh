@@ -113,6 +113,13 @@ if [ "$SRC_DIR" != "$DEST" ]; then
 fi
 (
   cd "$DEST"
+  # turbo looks up a `pnpm` binary on PATH; when there is none, give it corepack's shim.
+  if ! command -v pnpm >/dev/null; then
+    shim_dir="$(mktemp -d)"
+    trap 'rm -rf "$shim_dir"' EXIT
+    corepack enable --install-directory "$shim_dir" pnpm
+    PATH="$shim_dir:$PATH"
+  fi
   corepack pnpm install --frozen-lockfile
   corepack pnpm turbo build --filter='@chq/agent...'
 )
