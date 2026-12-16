@@ -507,6 +507,8 @@ export const historySummarySchema = z.object({
   inputTokens: z.number().int().nonnegative().optional().catch(undefined),
   outputTokens: z.number().int().nonnegative().optional().catch(undefined),
   projectKey: z.string().max(512).optional().catch(undefined),
+  /** sha1 of the first 4 KiB of the transcript; a change means the file was rewritten. */
+  headHash: z.string().max(64).optional().catch(undefined),
 });
 export type HistorySummary = z.infer<typeof historySummarySchema>;
 
@@ -519,6 +521,57 @@ export const agentHistoryIndexSchema = z.object({
   sessions: z.array(historySummarySchema).max(200),
 });
 export type AgentHistoryIndexMessage = z.infer<typeof agentHistoryIndexSchema>;
+
+/** Capability an agent advertises when it answers hub:history:want; the hub gates wants on it. */
+export const HISTORY_CONTENT_CAPABILITY = 'history-content' as const;
+
+export const historyMessageSchema = z.object({
+  uuid: z.string().max(128).optional().catch(undefined),
+  lineOffset: z.number().int().nonnegative(),
+  block: z.number().int().nonnegative(),
+  ts: z.number().optional().catch(undefined),
+  role: z.string().max(32),
+  kind: z.string().max(32),
+  toolName: z.string().max(128).optional().catch(undefined),
+  text: z.string().max(16384),
+  detail: z.string().max(8192).optional().catch(undefined),
+  truncated: z.boolean().optional().catch(undefined),
+  origBytes: z.number().int().nonnegative().optional().catch(undefined),
+});
+export type HistoryMessage = z.infer<typeof historyMessageSchema>;
+
+export const agentHistoryContentSchema = z.object({
+  type: z.literal('agent:history:content'),
+  requestId: z.string().max(128),
+  machineId: z.string(),
+  sessionId: z.string().uuid(),
+  fromOffset: z.number().int().nonnegative(),
+  /** Always right after a newline: a partial trailing line is left for the next pull. */
+  toOffset: z.number().int().nonnegative(),
+  headHash: z.string().max(64),
+  eof: z.boolean(),
+  messages: z.array(historyMessageSchema).max(200),
+});
+export type AgentHistoryContentMessage = z.infer<typeof agentHistoryContentSchema>;
+
+export const hubHistoryWantSchema = z.object({
+  type: z.literal('hub:history:want'),
+  requestId: z.string().max(128),
+  sessionId: z.string().uuid(),
+  path: z.string().max(1024),
+  fromOffset: z.number().int().nonnegative(),
+  reset: z.boolean(),
+});
+export type HubHistoryWantMessage = z.infer<typeof hubHistoryWantSchema>;
+
+export const hubHistoryAckSchema = z.object({
+  type: z.literal('hub:history:ack'),
+  requestId: z.string().max(128),
+  sessionId: z.string().uuid(),
+  /** The hub's authoritative stored offset; the agent resumes from here. */
+  offset: z.number().int().nonnegative(),
+});
+export type HubHistoryAckMessage = z.infer<typeof hubHistoryAckSchema>;
 
 export const agentSessionsSnapshotSchema = z.object({
   type: z.literal('agent:sessions:snapshot'),
@@ -579,6 +632,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentSessionFactsSchema,
   agentProjectsSchema,
   agentHistoryIndexSchema,
+  agentHistoryContentSchema,
   agentSessionsSnapshotSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
@@ -659,6 +713,8 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubSessionFitSchema,
   hubSessionFlowSchema,
   hubProjectsRefreshSchema,
+  hubHistoryWantSchema,
+  hubHistoryAckSchema,
   hubWelcomeSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;
