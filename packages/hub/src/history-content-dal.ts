@@ -155,7 +155,9 @@ export function applyContentChunk(
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const advance = db.prepare(
-    `UPDATE session_transcripts SET indexed_offset = ?, head_hash = ?, content_at = ?
+    // An empty head hash means the agent refused the want (unknown session, sdk-cli run, path
+    // mismatch); keep the stored hash so the next index pass does not see a changed head.
+    `UPDATE session_transcripts SET indexed_offset = ?, head_hash = COALESCE(NULLIF(?, ''), head_hash), content_at = ?
      WHERE machine_id = ? AND session_id = ?`,
   );
   const touchSession = db.prepare(
