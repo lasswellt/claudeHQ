@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useMachinesStore } from '../../stores/machines';
 import { useSessionsStore } from '../../stores/sessions';
 import NewBgSessionDialog from '../../components/session/NewBgSessionDialog.vue';
+import { isAgentOutdated, agentVersionLabel } from '../../utils/agentVersion';
 import MachineHealth from '../../components/machine/MachineHealth.vue';
 
 definePageMeta({ layout: 'default' });
@@ -15,6 +16,7 @@ const sessionsStore = useSessionsStore();
 const machineId = computed(() => route.params.id as string);
 const machine = computed(() => machinesStore.machineById.get(machineId.value));
 const showNewSession = ref(false);
+const outdated = computed(() => isAgentOutdated(machine.value?.meta));
 
 const machineSessions = computed(() =>
   sessionsStore.sessions.filter((s) => s.machine_id === machineId.value),
@@ -77,6 +79,13 @@ const statusColor: Record<string, string> = {
             <v-col cols="6" sm="3">
               <div class="text-caption text-medium-emphasis">OS</div>
               <div>{{ machine.meta?.os ?? 'Unknown' }}</div>
+            </v-col>
+            <v-col cols="6" sm="3">
+              <div class="text-caption text-medium-emphasis">Agent</div>
+              <div>
+                {{ agentVersionLabel(machine.meta) }}
+                <span v-if="outdated" class="text-warning">agent out of date</span>
+              </div>
             </v-col>
             <v-col cols="6" sm="3">
               <div class="text-caption text-medium-emphasis">Last Seen</div>

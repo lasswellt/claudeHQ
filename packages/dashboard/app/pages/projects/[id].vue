@@ -7,6 +7,7 @@ import type { ProjectWithStats } from '../../stores/projects';
 import { useSessionsStore } from '../../stores/sessions';
 import { useHistoryStore } from '../../stores/history';
 import { useMachinesStore } from '../../stores/machines';
+import { isAgentOutdated } from '../../utils/agentVersion';
 import { matchesScope, SCOPE_ALL } from '../../utils/projectScope';
 import { useWebSocket } from '../../composables/useWebSocket';
 import ConsoleRowList from '../../components/console/RowList.vue';
@@ -56,6 +57,7 @@ interface CheckoutGroup {
   machineId: string;
   name: string;
   online: boolean;
+  outdated: boolean;
   checkouts: ProjectWithStats['locations'];
 }
 
@@ -71,6 +73,7 @@ const checkoutGroups = computed<CheckoutGroup[]>(() => {
       machineId,
       name: machineName(machineId),
       online: onlineIds.value.has(machineId),
+      outdated: isAgentOutdated(machinesStore.machineById.get(machineId)?.meta),
       checkouts: [...list].sort((a, b) => a.path.localeCompare(b.path)),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -244,6 +247,7 @@ onUnmounted(() => {
               <span class="chip" :class="{ 'chip--online': group.online }">{{
                 group.online ? 'online' : 'offline'
               }}</span>
+              <span v-if="group.outdated" class="machine__outdated">agent out of date</span>
             </div>
             <ul class="machine__checkouts">
               <li v-for="c in group.checkouts" :key="c.path" class="checkout">
@@ -451,6 +455,10 @@ onUnmounted(() => {
 .machine__name {
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+.machine__outdated {
+  font-size: 13px;
+  color: rgb(var(--v-theme-primary));
 }
 .chip {
   padding: 2px 8px;

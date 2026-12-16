@@ -6,6 +6,7 @@ import { useSessionsStore } from '../../stores/sessions';
 import { useActivityStore } from '../../stores/activity';
 import { useMachineConditions } from '../../composables/useMachineConditions';
 import { formatElapsed } from '../../utils/elapsed';
+import { isAgentOutdated, agentVersionLabel } from '../../utils/agentVersion';
 
 const props = defineProps<{ machine: MachineRecord }>();
 const emit = defineEmits<{
@@ -26,6 +27,8 @@ onMounted(() => {
 });
 
 const name = computed<string>(() => props.machine.display_name || props.machine.id);
+const outdated = computed<boolean>(() => isAgentOutdated(props.machine.meta));
+const versionText = computed<string>(() => agentVersionLabel(props.machine.meta));
 const online = computed<boolean>(() => props.machine.status === 'online');
 const slots = computed(() => machines.slotsFor(props.machine.id));
 const load = computed(() => machines.load[props.machine.id]);
@@ -77,6 +80,10 @@ const installCommand = computed<string>(
       <span class="mc__name">{{ name }}</span>
       <ConsoleStatusWord :label="online ? 'Online' : 'Offline'" :tone="online ? 'accent' : 'mid'" />
     </button>
+
+    <p class="mc__note">
+      Agent {{ versionText }}<span v-if="outdated" class="mc__outdated"> · agent out of date</span>
+    </p>
 
     <p v-if="headlineCondition" class="mc__cond">
       {{ headlineCondition.kind }}: {{ headlineCondition.reason }}
@@ -155,6 +162,9 @@ const installCommand = computed<string>(
   margin: 0;
   font-size: 13px;
   color: rgb(var(--v-theme-text-mid));
+}
+.mc__outdated {
+  color: rgb(var(--v-theme-primary));
 }
 .mc__offline {
   display: flex;

@@ -90,6 +90,10 @@ export const machineRecordSchema = z.object({
     version: z.string(),
     os: z.string(),
     arch: z.string(),
+    buildId: z.string().optional(),
+    protocolVersion: z.number().optional(),
+    capabilities: z.array(z.string()).optional(),
+    outdated: z.boolean().optional(),
   }).optional(),
 });
 export type MachineRecord = z.infer<typeof machineRecordSchema>;
