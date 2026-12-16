@@ -51,14 +51,14 @@ describe('requestCanUseToolDecision', () => {
     });
   });
 
-  it('sends X-Agent-Token when provided', async () => {
+  it('never sends X-Agent-Token (the hub does not read it; tokens stay off the wire)', async () => {
     const fetchFn = vi.fn().mockResolvedValue(
       makeOkResponse({ decision: 'approve', approvalId: 'a1' }),
     );
     await requestCanUseToolDecision(baseReq, baseOpts({ fetchFn, agentToken: 'secret' }));
     const init = fetchFn.mock.calls[0]?.[1] as RequestInit;
     const headers = init.headers as Record<string, string>;
-    expect(headers['X-Agent-Token']).toBe('secret');
+    expect(headers['X-Agent-Token']).toBeUndefined();
   });
 
   it('trims trailing slash from hubUrl', async () => {
