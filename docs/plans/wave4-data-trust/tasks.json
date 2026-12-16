@@ -1,0 +1,1712 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "wave4-data-trust",
+  "updated": "2026-12-16T01:36:31Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Shared protocol carries a protocol version, build id, agent arch and capability list, plus hub:welcome and agent:sessions:snapshot messages",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/version.ts",
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/index.ts",
+        "packages/shared/src/browser.ts",
+        "packages/shared/src/__tests__/protocol-version.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-version.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export const PROTOCOL_VERSION' packages/shared/src/version.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE ''agent:sessions:snapshot'' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE ''hub:welcome'' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: wave4-data-trust/version.md §2-§4. Old register without new fields must still parse. Rebuild shared dist (npx tsup).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'PROTOCOL_VERSION' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-002",
+      "title": "Hub keeps each agent's version, build, protocol and capabilities (heartbeats no longer overwrite them), flags out-of-date agents, welcomes new ones and skips messages an agent cannot handle",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/agent-version.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-version.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-handler-reconnect.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'sendToAgentIfCapable' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: version.md §1 (heartbeat clobbers meta at dal.ts:72-73; register stores hub arch at agent-handler.ts:269), §3 policy. MIN_AGENT_PROTOCOL flags, never refuses. Add sendToAgentIfCapable returning sent|offline|unsupported.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'updateMachineHeartbeat' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-003",
+      "title": "Agent registers with its real package version, build id, protocol version and arch, and logs hub messages it cannot parse",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/ws-client.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/cli.ts",
+        "packages/agent/src/__tests__/ws-client-register.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/ws-client-register.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'protocolVersion' packages/agent/src/ws-client.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"on[(]'parseError'\" packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q \"'0.1.0'\" packages/agent/src/daemon.ts packages/agent/src/cli.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: version.md §1-§2 (literal '0.1.0' at daemon.ts:210, cli.ts:14; parseError has no listener). Build id from CHQ_BUILD_ID env or packages/agent/dist/build-info.json (written by install-agent.sh in T-004); 'unknown' when absent. Rate-limit the parse warning."
+    },
+    {
+      "id": "T-004",
+      "title": "Hub image and agent install carry the git commit as a build id, and /health reports version, build id and protocol version",
+      "role": "infra",
+      "files": [
+        "Dockerfile.hub",
+        "deploy/unraid/docker-compose.yml",
+        "scripts/install-agent.sh",
+        "packages/hub/src/server.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'ARG CHQ_BUILD_ID' Dockerfile.hub",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'CHQ_BUILD_ID' deploy/unraid/docker-compose.yml",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'build-info.json' scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash -n scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'protocolVersion' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: version.md §2. .dockerignore excludes .git so use a build arg CHQ_BUILD_ID (compose: ${CHQ_BUILD_ID:-dev}). install-agent.sh: git rev-parse before the tar, write packages/agent/dist/build-info.json after the build. Replace the literal '0.1.0' in server.ts /health."
+    },
+    {
+      "id": "T-005",
+      "title": "Agent sends a snapshot of its hub-started live sessions after every (re)connect",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/session-snapshot.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/session-snapshot.test.ts"
+      ],
+      "depends_on": [
+        "T-001",
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-snapshot.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export function buildSessionsSnapshot' packages/agent/src/session-snapshot.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'agent:sessions:snapshot' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: version.md §4 resync design. Pure buildSessionsSnapshot(pool.list(), pendingEnded) helper; keep ids that ended while disconnected until the next snapshot is sent. Advertise capability 'resync'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'pool.list' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-006",
+      "title": "Hub reconciles hub-started sessions against the agent's snapshot: missing ones end as lost, their inbox items resolve",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/session-resync.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-resync.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/sessions-agent-view.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'reconcileHubSessions' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: version.md §4. Only for agents with capability 'resync'; agent_view rows untouched (they have their own snapshot). One transaction; broadcast session:updated; resolve attention like handleSessionEnded.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-007",
+      "title": "Dashboard shows each machine's agent version and build, and an 'agent out of date' tag on machine cards, the machine page and the project home",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/utils/agentVersion.ts",
+        "packages/dashboard/app/utils/__tests__/agentVersion.test.ts",
+        "packages/dashboard/app/components/machine/MachineCard.vue",
+        "packages/dashboard/app/pages/machines/[id].vue",
+        "packages/dashboard/app/pages/projects/[id].vue"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/utils/__tests__/agentVersion.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export function isAgentOutdated' packages/dashboard/app/utils/agentVersion.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'isAgentOutdated' packages/dashboard/app/components/machine/MachineCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: version.md §3. Compare machine.meta.protocolVersion with PROTOCOL_VERSION from @chq/shared/browser (missing = 1 = outdated). Console pages: plain text tag, no Vuetify chip.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'agentOutdated' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-008",
+      "title": "Hub stores per-machine credentials, one-time enrolment codes, hub settings and server-side dashboard sessions (hashes only)",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/028_machine_auth.sql",
+        "packages/hub/src/machine-auth.ts",
+        "packages/hub/src/__tests__/machine-auth.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/machine-auth.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'CREATE TABLE (IF NOT EXISTS )?machine_credentials' packages/hub/src/migrations/028_machine_auth.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'CREATE TABLE (IF NOT EXISTS )?dashboard_sessions' packages/hub/src/migrations/028_machine_auth.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export function resolveMachineAuth' packages/hub/src/machine-auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §2-§3, §5 T1-T3. Tokens chqa_/chqh_ + 32 random bytes base64url, store sha256 hex UNIQUE + 8-char prefix. Codes: 10 chars Crockford base32, 10 min, single use, redeem in one transaction revoking existing creds for the machine. resolveMachineAuth(kind, token) -> {machineId}|{legacy}|null; shared tokens allowed per hub_settings 'auth.shared_tokens' and env CHQ_ALLOW_SHARED_TOKENS. Prepared statements only.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'machine_credentials' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-009",
+      "title": "Enrolment API: create a code from the dashboard, exchange it for machine tokens, list and revoke a machine's credentials, read and set the shared-token switch",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/machine-auth.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/auth.ts",
+        "packages/hub/src/__tests__/machine-auth-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/machine-auth-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '/api/enroll' packages/hub/src/routes/machine-auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '/api/enrollment-codes' packages/hub/src/routes/machine-auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §2 flow, §5 T4. POST /api/enroll is cookie-exempt, 10/min per IP, uniform 400/401 with the login delay. Turning shared tokens off is refused while a machine seen in 7 days is last_auth=shared unless force. Audit every action.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'enrollment-codes' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-010",
+      "title": "An agent connection is bound to its token's machine: registering as another machine or sending another machine's id is refused, and a revoked machine is disconnected",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/server.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/auth.ts",
+        "packages/hub/src/__tests__/agent-binding.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-binding.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-handler-reconnect.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/auth.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'boundMachineId' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §2 binding rules, §5 T5. 4403 on mismatch; legacy (shared-token) socket may not register a machine with active credentials; one machineId guard before the switch; agentHandler.disconnect(machineId, code); record machines.last_auth. assertAuthConfig no longer requires CHQ_AGENT_TOKEN/CHQ_HOOK_TOKEN.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-011",
+      "title": "One hook-token check for all hook routes; a machine's own hook token decides the machine, not the x-chq-machine header",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/hooks.ts",
+        "packages/hub/src/routes/approvals.ts",
+        "packages/hub/src/__tests__/hook-auth.test.ts"
+      ],
+      "depends_on": [
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/hook-auth.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/approval-longpoll.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"resolveMachineAuth[(]'hook'\" packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §1 (three copies: hooks.ts:18-30, approvals.ts:122-128, server.ts:167-173), §5 T6. Shared token keeps today's behaviour.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-012",
+      "title": "Dashboard sign-ins are stored on the hub: list them, revoke one, log out (revokes), log out everywhere",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/auth.ts",
+        "packages/hub/src/__tests__/auth.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/auth.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '/api/auth/logout-all' packages/hub/src/auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'dashboard_sessions' packages/hub/src/auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §3. Opaque 32-byte cookie, sha256 in dashboard_sessions, last_seen touched at most once a minute, 7-day expiry. Routes GET /api/auth/sessions, DELETE /api/auth/sessions/:id, POST /api/auth/logout-all {keepCurrent}. Audit login ok/fail, logout, revoke.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-013",
+      "title": "Revoking a dashboard sign-in closes its open dashboard connections; expired sign-ins and codes are cleaned up",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/retention.ts",
+        "packages/hub/src/__tests__/dashboard-session-revoke.test.ts"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/dashboard-session-revoke.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '4401' packages/hub/src/ws/dashboard-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §3 live sockets + cleanup. Close with 4401. Retention deletes revoked/expired sessions and used/expired codes older than 30 days.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-014",
+      "title": "install-agent.sh --enroll exchanges a one-time code for this machine's tokens; docs use the tailnet wss URL",
+      "role": "infra",
+      "files": [
+        "scripts/install-agent.sh",
+        "README.md"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q -- '--enroll' scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'CHQ_ENROLL_CODE' scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash -n scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'enroll' README.md",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §2 step 2, §4. Code from a prompt or CHQ_ENROLL_CODE, never a CLI arg. POST via node fetch to <hub https url>/api/enroll. Writes the same env files as today. Keep working without --enroll (shared token).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-015",
+      "title": "Agent explains a refused or revoked connection (4401/4403) and backs off instead of retrying fast; dead agent-token call removed",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/ws-client.ts",
+        "packages/agent/src/approvals/canusetool-bridge.ts",
+        "packages/agent/src/__tests__/ws-client-close.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/ws-client-close.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '4403' packages/agent/src/ws-client.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qi 'x-agent-token' packages/agent/src/approvals/canusetool-bridge.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §1 (canusetool-bridge.ts:100 sends X-Agent-Token nobody checks; no callers), §5 T10.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-016",
+      "title": "Settings > Security page: your sign-ins with revoke, Log out, Log out everywhere, and the shared-token switch with machines still using it",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/settings/security.vue",
+        "packages/dashboard/app/stores/auth.ts",
+        "packages/dashboard/app/stores/__tests__/auth.test.ts",
+        "packages/dashboard/app/layouts/default.vue"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/auth.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"defineStore[(]'auth'\" packages/dashboard/app/stores/auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'settings/security' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §5 T11. Loading, empty and error states. Nav entry in layouts/default.vue.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'logout' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-017",
+      "title": "Machine page: enrol or re-enrol a machine (code shown once, copy, countdown), see its credentials and revoke them",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/machine/EnrollDialog.vue",
+        "packages/dashboard/app/pages/machines/[id].vue",
+        "packages/dashboard/app/stores/machines.ts",
+        "packages/dashboard/app/components/machine/__tests__/enroll-dialog.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/machine/__tests__/enroll-dialog.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'EnrollDialog' 'packages/dashboard/app/pages/machines/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'createEnrollmentCode' packages/dashboard/app/stores/machines.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: auth.md §5 T12. Revoke behind a confirm. Show the install command with the code placeholder.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'EnrollDialog' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-018",
+      "title": "Dashboard goes to the sign-in page when the hub closes its connection as signed out (4401)",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useWebSocket.ts",
+        "packages/dashboard/app/composables/__tests__/useWebSocket-auth.test.ts"
+      ],
+      "depends_on": [
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/composables/__tests__/useWebSocket-auth.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '4401' packages/dashboard/app/composables/useWebSocket.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'useWebSocket' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-019",
+      "title": "Scrubber v2 catches URL credentials, JWTs, Google, GitHub, Stripe, npm and Slack keys and key: value secrets, keeps the readable part, and runs in linear time",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/scrub.ts",
+        "packages/shared/src/__tests__/scrub.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/scrub.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'SCRUB_RULES' packages/shared/src/scrub.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'eyJ' packages/shared/src/scrub.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §2 (rules table, synthetic vectors, must-not-change list, ReDoS 100 KiB < 50 ms). Precompile rules; keep SCRUB_PATTERNS and scrubText signatures. Synthetic vectors only. Rebuild shared dist.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-020",
+      "title": "Conversation fetched from an agent is scrubbed before it leaves the machine",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/transcript.ts",
+        "packages/agent/src/__tests__/transcript.test.ts"
+      ],
+      "depends_on": [
+        "T-019"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/transcript.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'scrubText' packages/agent/src/transcript.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §1 gap: transcript.ts never calls scrubText. Scrub before capping.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-021",
+      "title": "Protocol messages for pulling conversation content: hub:history:want, agent:history:content, hub:history:ack, and headHash on history summaries",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/protocol-history-content.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history-content.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE ''agent:history:content'' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE ''hub:history:want'' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §5. Messages <=200 per chunk, text <=16384, detail <=8192; optional fields .catch(undefined); capability constant 'history-content' in version.ts list if needed (edit only protocol.ts; export the constant from protocol.ts). Rebuild shared dist.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-022",
+      "title": "Hub stores conversation messages with a full-text index, applies content chunks idempotently by offset, lists, searches and forgets them",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/029_session_messages.sql",
+        "packages/hub/src/history-content-dal.ts",
+        "packages/hub/src/__tests__/history-content-dal.test.ts"
+      ],
+      "depends_on": [
+        "T-019",
+        "T-021",
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-content-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'USING fts5' packages/hub/src/migrations/029_session_messages.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export function searchMessages' packages/hub/src/history-content-dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §3-§5, §7 schema. External-content FTS5, porter unicode61 remove_diacritics 2, ai/ad/au triggers. applyContentChunk only when fromOffset == indexed_offset; INSERT OR IGNORE on (session_id,msg_key); reset only by the owning machine. Search sanitizer: quote each term, max 8 terms, prefix * on last term >=3 chars, FTS error -> null/400. Re-scrub detail on read.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'session_messages' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-023",
+      "title": "Agent turns a transcript (from an offset) into scrubbed, capped message rows in chunks ending on a full line",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/history-parse.ts",
+        "packages/agent/src/history-worker.ts",
+        "packages/agent/src/__tests__/history-parse.test.ts"
+      ],
+      "depends_on": [
+        "T-019",
+        "T-021"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-parse.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'ContentExtractor' packages/agent/src/history-parse.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §3 per-row content, caps (text 16 KiB, tool input 2 KiB, Edit/Write 8 KiB, tool result 2 KiB), skips (thinking, images, isMeta, api-request-blob, lines >1 MiB -> skipped row); per-leaf scrub of tool input. Chunks <=200 rows / 480 KiB. Synthetic fixtures only.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-024",
+      "title": "Agent answers content requests one chunk at a time, waits for the hub's ack, and pauses while terminal traffic is active",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/history-content-sender.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/ws-client.ts",
+        "packages/agent/src/__tests__/history-content-sender.test.ts"
+      ],
+      "depends_on": [
+        "T-023",
+        "T-015",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-content-sender.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'bufferedAmount' packages/agent/src/ws-client.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE ''history-content'' packages/agent/src/ws-client.ts packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §5 agent pacing (bufferedAmount < 256 KiB, <=4 chunks/s, pause 2 s after attach/PTY output). Advertise capability 'history-content'. Never send content for entrypoint sdk-cli (spec decision).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'bufferedAmount' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-025",
+      "title": "Hub pulls content from enrolled, capable agents after each history index, one request in flight per machine, and applies the chunks",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/history-dal.ts",
+        "packages/hub/src/__tests__/history-content-scheduler.test.ts"
+      ],
+      "depends_on": [
+        "T-022",
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-content-scheduler.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE ''hub:history:want'' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §5, §7 precondition: only sockets bound to an enrolled credential (not shared token) and with capability history-content. FIFO per machine, 30 s timeout requeue. Store head_hash; want when size > indexed_offset or headHash changed (reset). Skip sdk-cli sessions.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-026",
+      "title": "API: a session's messages (paged, offline-safe), one message's detail, conversation search across sessions with snippets, and forgetting a session's content",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/history.ts",
+        "packages/hub/src/__tests__/history-content-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-022"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-content-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '/api/history/search' packages/hub/src/routes/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '/api/sessions/:id/messages' packages/hub/src/routes/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §4 ranking (bm25, group by session, control-char snippet markers, offset max 10 pages), §7 routes. Filters project/machine/from/to.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-027",
+      "title": "Content stays under its caps (2 GB total oldest first, 8 MB per session) and the agent socket accepts large frames explicitly",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/retention.ts",
+        "packages/hub/src/server.ts",
+        "packages/shared/src/config.ts",
+        "packages/hub/src/__tests__/history-content-retention.test.ts"
+      ],
+      "depends_on": [
+        "T-022",
+        "T-013",
+        "T-021"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-content-retention.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'historyContentMaxMb' packages/shared/src/config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'maxPayload' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §3 caps, §5 maxPayload 72 MiB. Config keys historyContentMaxMb (2048), historyContentMaxPerSessionMb (8). Pruned sessions get content_state 'pruned'. Rebuild shared dist.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-028",
+      "title": "Dashboard conversation store fetches a session's stored messages page by page and a message's detail",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/conversation.ts",
+        "packages/dashboard/app/stores/__tests__/conversation.test.ts"
+      ],
+      "depends_on": [
+        "T-026"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/conversation.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"defineStore[(]'conversation'\" packages/dashboard/app/stores/conversation.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'fetchTranscript' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-029",
+      "title": "Conversation view reads stored content when it exists (works with the machine offline), pages back on scroll, shows tool calls collapsed with lazy detail and Edit diffs, and deep-links to a message",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/session/ConversationPanel.vue",
+        "packages/dashboard/app/components/console/Conversation.vue",
+        "packages/dashboard/app/components/console/ToolCall.vue",
+        "packages/dashboard/app/components/console/__tests__/conversation.test.ts"
+      ],
+      "depends_on": [
+        "T-028"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/console/__tests__/conversation.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/session/__tests__/conversation-panel.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'ConsoleToolCall' packages/dashboard/app/components/console/Conversation.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'v-html' packages/dashboard/app/components/console/ToolCall.vue packages/dashboard/app/components/console/Conversation.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §6. Falls back to the agent tail when content_state is none. Console rules: plain HTML, scoped CSS, no mdi, >=44px targets. Render snippets/marks without v-html.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'ToolCall' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-030",
+      "title": "Search conversations from the History tab, the project home and the command bar; results show the matching snippet and open the session at that message",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/index.vue",
+        "packages/dashboard/app/stores/history.ts",
+        "packages/dashboard/app/components/console/CommandBar.vue",
+        "packages/dashboard/app/pages/projects/[id].vue"
+      ],
+      "depends_on": [
+        "T-026",
+        "T-007"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/history.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/console/__tests__/command-bar.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'searchContent' packages/dashboard/app/stores/history.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: history.md §6 search UI. mode=content in the URL; snippet markers \\u0002/\\u0003 rendered as <mark> without v-html; empty, loading, error states.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-031",
+      "title": "History summaries carry cache and thinking tokens, a per-model cost breakdown and where the cost came from",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/protocol-history.test.ts"
+      ],
+      "depends_on": [
+        "T-021"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'modelCosts' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §4.3 T1. All new fields .optional().catch(undefined); modelCosts max 8. Rebuild shared dist.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-032",
+      "title": "Agent reads a session's final cost-state per model (cache tokens included), falling back to summed usage marked as estimated",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/history-parse.ts",
+        "packages/agent/src/__tests__/history-parse.test.ts"
+      ],
+      "depends_on": [
+        "T-031",
+        "T-023"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-parse.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'modelCosts' packages/agent/src/history-parse.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §1 (cost-state cumulative, last wins; usage undercounts), §4.3 T2. Synthetic fixture with two cost-state lines.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-033",
+      "title": "Cost ledger records spend by source (transcript or live) and the time it was incurred; live spend can be summed for budgets",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/030_cost_ingestion.sql",
+        "packages/hub/src/costs/cost-dal.ts",
+        "packages/hub/src/__tests__/cost-dal.test.ts"
+      ],
+      "depends_on": [
+        "T-022"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/cost-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'CREATE TABLE (IF NOT EXISTS )?cost_ledger' packages/hub/src/migrations/030_cost_ingestion.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export function liveSpendSince' packages/hub/src/costs/cost-dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §4.1-§4.2. recordTranscriptCost (delete+insert transcript rows, upsert session_costs source=transcript), recordOtelDelta (INSERT OR IGNORE, add to rollup unless final), liveSpendSince(db, since, {machineId?, claudeSessionId?}) counts only source='otel'.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'session_costs' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-034",
+      "title": "History ingest records each session's transcript cost, dated by the session's own last activity, never counted toward today's budget",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/history-dal.ts",
+        "packages/hub/src/__tests__/history-dal.test.ts"
+      ],
+      "depends_on": [
+        "T-033",
+        "T-031",
+        "T-025"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-dal.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'recordTranscriptCost' packages/hub/src/history-dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §3 last para, §4.3 T5. Remove the 'History cost is not written' comment. Test: backfilled 30-day-old cost leaves liveSpendSince(today) and checkHardStop at 0.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-035",
+      "title": "Hub receives Claude Code's OpenTelemetry cost and token metrics (OTLP/HTTP JSON) under /hooks/otlp/v1/metrics",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/otlp.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/otlp-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-033",
+        "T-027",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/otlp-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '/hooks/otlp/v1/metrics' packages/hub/src/routes/otlp.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §2-§2.1. Hook-token auth via the unified check; int64 fields as strings; keep only claude_code.cost.usage and claude_code.token.usage; delta points; cumulative logged and ignored; 200 {} / 400. Not gated on featuresCosts.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'otlp' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-036",
+      "title": "Budget hard stop and per-session caps count only live spend by when it was incurred",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/costs/hard-stop.ts",
+        "packages/hub/src/scheduler/enforcement.ts",
+        "packages/hub/src/scheduler.ts"
+      ],
+      "depends_on": [
+        "T-033"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/enforcement.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/scheduler-integration.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'liveSpendSince' packages/hub/src/costs/hard-stop.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'liveSpendSince' packages/hub/src/scheduler/enforcement.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §3 readers, §4.3 T7. Per-session cap joins via sessions.claude_session_id. Existing tests enforcement.test.ts and scheduler-integration.test.ts must stay green; add cases there only if needed (files outside scope: ask).",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-037",
+      "title": "Agent turns on Claude Code telemetry to the hub for its sessions without writing the token to settings",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/otel-env.ts",
+        "packages/agent/src/pty-pool.ts",
+        "packages/agent/src/hooks-config.ts",
+        "packages/agent/src/__tests__/otel-env.test.ts"
+      ],
+      "depends_on": [
+        "T-035"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/otel-env.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/hooks-config.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'otelHeadersHelper' packages/agent/src/hooks-config.ts packages/agent/src/otel-env.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §2.2. Non-secret vars in ~/.claude/settings.json env (CLAUDE_CODE_ENABLE_TELEMETRY, OTEL_METRICS_EXPORTER=otlp, OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json, OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, OTEL_METRIC_EXPORT_INTERVAL=15000) plus otelHeadersHelper -> agent-installed script reading a 0600 token file. PTY sessions also get the env at spawn. removeHooksConfig removes what it owns.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'OTEL_EXPORTER' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-038",
+      "title": "Costs page and API report by when spend happened, by project, and label live versus from-transcript figures",
+      "role": "frontend",
+      "files": [
+        "packages/hub/src/routes/costs.ts",
+        "packages/hub/src/__tests__/costs-routes.test.ts",
+        "packages/dashboard/app/pages/costs/index.vue"
+      ],
+      "depends_on": [
+        "T-034"
+      ],
+      "verify": [
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/costs-routes.test.ts --reporter=dot)",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '/api/costs/by-project' packages/hub/src/routes/costs.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 240
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research: costs.md §4.2 reporting, §4.3 T9. Group by COALESCE(incurred_at, created_at); /api/costs/by-project via sessions.project_id; source column in export.",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n 'by-project' packages/",
+        "candidates": []
+      }
+    },
+    {
+      "id": "T-039",
+      "title": "Help and README explain agent versions, enrolment and sign-ins, stored conversations and search (what is scrubbed, caps, forgetting), and costs",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/help/index.vue",
+        "README.md"
+      ],
+      "depends_on": [
+        "T-018",
+        "T-030",
+        "T-038",
+        "T-014"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'nrol' packages/dashboard/app/pages/help/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'Search conversations' packages/dashboard/app/pages/help/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'cost' README.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "",
+      "reuse": {
+        "decision": "create",
+        "searched": "rg -n over packages/ for the existing test and module names",
+        "candidates": []
+      }
+    }
+  ]
+}
