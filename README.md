@@ -322,8 +322,10 @@ Compose refuses to start if `CHQ_DASHBOARD_TOKEN`, `CHQ_AGENT_TOKEN`, `CHQ_HOOK_
 
 ```bash
 # On the devbox, from a claudeHQ checkout
-# Preferred: enrol with a one-time code (Settings > Machines > Add / re-enrol machine), over the tailnet URL
-CHQ_ENROLL_CODE=K7QD-M2XP-9H scripts/install-agent.sh --hub-url wss://claudehq.<tailnet>.ts.net --machine-id devbox --enroll --project-root ~/Projects
+# Preferred: enrol with a one-time code (machine page > Enrol). Use a hub URL that resolves to a
+# LAN (RFC 1918) address: Claude Code refuses HTTP hooks to Tailscale's 100.64.0.0/10 range, so a
+# tailnet hostname breaks the Inbox and approvals hooks (the agent socket and OTel would still work).
+CHQ_ENROLL_CODE=K7QD-M2XP-9H scripts/install-agent.sh --hub-url ws://<hub-lan-ip>:7700 --machine-id devbox --enroll --project-root ~/Projects
 # Legacy: shared tokens (or enter them at the prompt); never pass tokens or codes as args
 export CHQ_AGENT_TOKEN=... CHQ_HOOK_TOKEN=...
 scripts/install-agent.sh --hub-url ws://<hub-lan-ip>:7700 --machine-id devbox --project-root ~/Projects

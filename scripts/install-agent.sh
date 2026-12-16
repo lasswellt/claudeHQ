@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the claudeHQ agent as a systemd USER service on a devbox.
-#   install-agent.sh --hub-url wss://claudehq.<tailnet>.ts.net --machine-id devbox --enroll [--project-root ~/Projects]
+#   install-agent.sh --hub-url ws://10.10.50.220:7700 --machine-id devbox --enroll [--project-root ~/Projects]
+#     (the hub URL must resolve to a LAN address: Claude Code blocks HTTP hooks to Tailscale's 100.x range)
 #   install-agent.sh --hub-url ws://10.10.50.220:7700 --machine-id devbox   (shared tokens, legacy)
 #   install-agent.sh ... --shell-wrapper   (opt in: interactive `claude` starts inside the chq tmux server)
 #   install-agent.sh --uninstall
