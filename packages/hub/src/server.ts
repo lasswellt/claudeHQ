@@ -377,7 +377,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await projectRoutes(app, db, agentHandler, auditLogger);
   await resumeRoutes(app, dal, agentHandler, auditLogger);
   await reviewRoutes(app, dal);
-  await historyRoutes(app, dal);
+  await historyRoutes(app, dal, db, auditLogger);
   await activityRoutes(app, db);
   const attentionNotifications = new NotificationEngine(db, app.log);
   const projectNameStmt = db.prepare('SELECT name FROM projects WHERE id = ?');
