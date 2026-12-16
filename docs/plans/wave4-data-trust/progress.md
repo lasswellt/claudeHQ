@@ -44,3 +44,6 @@ Ruling: T-036 per-session cap falls back to non-transcript session_costs when cl
 ## 2026-12-16T01:58:06Z build wave 11 start: T-037 T-038
 ## 2026-12-16T01:59:47Z build wave 11 2/2 done (T-037 28f1b7e, T-038 ff6a346)
 Ruling: T-037 OTel token read from CHQ_HOOK_TOKEN env (set by install-agent incl. --enroll) via a 0600 headers-helper file; accepted Tier 2 (T-037, round 1)
+## 2026-12-16T01:59:47Z build wave 12 start: T-039
+## 2026-12-16T02:02:13Z build wave 12 1/1 done (T-039 a3f7271)
+Ruling: integration pass: hard-stop test fixture moved to OTel ledger (T-036 left it on session_costs); parseSnippet/searchContent tests added; HistoryModelCost exported; Forget button added (route had no UI)
