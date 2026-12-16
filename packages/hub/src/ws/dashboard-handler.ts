@@ -13,6 +13,8 @@ const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 interface ConnectedDashboard {
   socket: WebSocket;
   subscriptions: Set<string>; // "session:*" or "session:abc123"
+  /** Stored sign-in behind the connection; null for legacy/unauthenticated-dev connections. */
+  authSessionId: string | null;
 }
 
 /** Sum of chunk `data` string lengths for a session:output message, else null. */
@@ -69,10 +71,11 @@ export class DashboardHandler {
     this.sendToAgent = fn;
   }
 
-  handleConnection(socket: WebSocket): void {
+  handleConnection(socket: WebSocket, authSessionId: string | null = null): void {
     const client: ConnectedDashboard = {
       socket,
       subscriptions: new Set(),
+      authSessionId,
     };
     this.clients.add(client);
     this.app.log.info('Dashboard client connected');
@@ -115,6 +118,26 @@ export class DashboardHandler {
       this.clearReadonly(client);
       this.app.log.info('Dashboard client disconnected');
     });
+  }
+
+  /** Closes (4401) every connection that belongs to the given stored sign-in. Returns how many. */
+  closeAuthSession(authSessionId: string): number {
+    return this.closeWhere((id) => id === authSessionId);
+  }
+
+  /** Closes (4401) every connection tied to a sign-in that `isLive` no longer accepts. Returns how many. */
+  closeRevoked(isLive: (authSessionId: string) => boolean): number {
+    return this.closeWhere((id) => !isLive(id));
+  }
+
+  private closeWhere(match: (authSessionId: string) => boolean): number {
+    let closed = 0;
+    for (const client of [...this.clients]) {
+      if (client.authSessionId === null || !match(client.authSessionId)) continue;
+      client.socket.close(4401, 'Unauthorized');
+      closed++;
+    }
+    return closed;
   }
 
   broadcast(msg: unknown): void {

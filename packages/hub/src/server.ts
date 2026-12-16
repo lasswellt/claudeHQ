@@ -47,7 +47,7 @@ import { sessionDiscoveryRoutes } from './routes/session-discovery.js';
 import { createEnforcementSweeper } from './scheduler/enforcement.js';
 import { createFilesystemSdkClient } from './services/agent-sdk-client.js';
 import { createTelemetryFromEnv } from './costs/telemetry.js';
-import { startRetentionCron } from './retention.js';
+import { cleanupAuthRecords, startRetentionCron } from './retention.js';
 import { pruneApprovalHistory } from './approvals/history-retention.js';
 import {
   assertAuthConfig,
@@ -279,8 +279,25 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   // Auth guard: refuse to start without tokens (unless CHQ_INSECURE_DEV=1)
   assertAuthConfig(process.env, app.log);
   const dashboardToken = process.env.CHQ_DASHBOARD_TOKEN;
+  // Revoking a sign-in (DELETE session, logout, logout-all) closes its live dashboard sockets (4401).
+  // Registered before registerAuth so the auth routes inherit it.
+  const isDashboardSessionLive = (id: string): boolean =>
+    db
+      .prepare('SELECT 1 FROM dashboard_sessions WHERE id = ? AND revoked_at IS NULL AND expires_at > ?')
+      .get(id, Math.floor(Date.now() / 1000)) !== undefined;
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode >= 300) return;
+    const p = routedPath(req);
+    if (
+      p === '/api/auth/logout' ||
+      p === '/api/auth/logout-all' ||
+      (req.method === 'DELETE' && p === '/api/auth/sessions/:id')
+    ) {
+      dashboardHandler.closeRevoked(isDashboardSessionLive);
+    }
+  });
   const auth: AuthHandle = dashboardToken
-    ? await registerAuth(app, { dashboardToken, sessionSecret: process.env.CHQ_SESSION_SECRET })
+    ? await registerAuth(app, { dashboardToken, sessionSecret: process.env.CHQ_SESSION_SECRET, db, audit: auditLogger })
     : { isAuthenticated: () => true };
 
   // WebSocket support
@@ -339,7 +356,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
       socket.close(4403, 'Forbidden origin');
       return;
     }
-    dashboardHandler.handleConnection(socket);
+    dashboardHandler.handleConnection(socket, auth.sessionId?.(req) ?? null);
   });
 
   // Capture raw request body for webhook signature verification.
@@ -463,6 +480,11 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   );
   const sweepApprovalHistory = (): void => {
     try {
+      const authCleaned = cleanupAuthRecords(db);
+      dashboardHandler.closeRevoked(isDashboardSessionLive);
+      if (authCleaned.sessions + authCleaned.codes > 0) {
+        app.log.info(authCleaned, 'Auth records retention sweep');
+      }
       const deleted = pruneApprovalHistory(db, approvalHistoryDays);
       app.log.info(
         { deleted, maxAgeDays: approvalHistoryDays },

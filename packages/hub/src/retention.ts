@@ -1,6 +1,7 @@
 import { readdirSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
+import type Database from 'better-sqlite3';
 
 export interface RetentionConfig {
   maxAgeDays: number;
@@ -82,4 +83,24 @@ export function startRetentionCron(
       logger.info(result, 'Retention cleanup completed');
     }
   }, intervalMs);
+}
+
+/** Deletes revoked/expired dashboard sign-ins and used/expired enrolment codes older than `maxAgeDays`. */
+export function cleanupAuthRecords(
+  db: Database.Database,
+  maxAgeDays: number = 30,
+  now: number = Math.floor(Date.now() / 1000),
+): { sessions: number; codes: number } {
+  const cutoff = now - maxAgeDays * 24 * 60 * 60;
+  const tx = db.transaction(() => ({
+    sessions: db
+      .prepare(
+        'DELETE FROM dashboard_sessions WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR expires_at < ?',
+      )
+      .run(cutoff, cutoff).changes,
+    codes: db
+      .prepare('DELETE FROM enrollment_codes WHERE (used_at IS NOT NULL AND used_at < ?) OR expires_at < ?')
+      .run(cutoff, cutoff).changes,
+  }));
+  return tx();
 }
