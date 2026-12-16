@@ -23,6 +23,7 @@ import { historyRoutes } from './routes/history.js';
 import { reviewRoutes } from './routes/review.js';
 import { activityRoutes } from './routes/activity.js';
 import { authenticateHook, hookRoutes } from './routes/hooks.js';
+import { otlpRoutes } from './routes/otlp.js';
 import { createAttentionEngine, createAttentionNotifier } from './attention/engine.js';
 import { createAttentionStore } from './attention/store.js';
 import { startAttentionSweeper } from './attention/sweeper.js';
@@ -395,6 +396,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   });
   agentHandler.setAttentionEngine(attentionEngine);
   await hookRoutes(app, dal, attentionEngine, db);
+  await otlpRoutes(app, db);
   await attentionRoutes(app, db, attentionEngine, {
     agentHandler,
     audit: auditLogger,
