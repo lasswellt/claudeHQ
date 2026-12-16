@@ -43,7 +43,7 @@ export type CanUseToolDecision =
 export interface BridgeOptions {
   /** Hub base URL, e.g. `https://hub.example.internal`. */
   hubUrl: string;
-  /** Shared agent token for hub authentication. */
+  /** Unused: the hub does not check an agent token on this route. Kept so callers still compile. */
   agentToken?: string;
   /** Injectable fetch — defaults to the global. */
   fetchFn?: typeof fetch;
@@ -97,7 +97,6 @@ export async function requestCanUseToolDecision(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (opts.agentToken) headers['X-Agent-Token'] = opts.agentToken;
 
   const body = JSON.stringify({
     sessionId: req.sessionId,

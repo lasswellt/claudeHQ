@@ -27,6 +27,25 @@ export interface WsClientOptions {
   /** Folders scanned for projects; sent in agent:register when non-empty. */
   projectRoots?: string[];
   onMessage: (msg: HubToAgentMessage) => void;
+  /** Receives the explanation for a refused or revoked connection; defaults to stderr. */
+  log?: (line: string) => void;
+}
+
+/** Hub close codes: 4401 not authenticated, 4403 refused (e.g. machine id bound to another credential, or revoked). */
+export const CLOSE_UNAUTHORIZED = 4401;
+export const CLOSE_FORBIDDEN = 4403;
+const MAX_RECONNECT_DELAY_MS = 30000;
+
+/** One-line, user-facing explanation for an auth close code; undefined for other codes. */
+export function explainAuthClose(code: number, reason: string): string | undefined {
+  const detail = reason ? ` (${reason})` : '';
+  if (code === CLOSE_UNAUTHORIZED) {
+    return `hub rejected the connection: missing or invalid credentials${detail}. Enrol this machine or fix CHQ_AGENT_TOKEN; retrying at the maximum backoff.`;
+  }
+  if (code === CLOSE_FORBIDDEN) {
+    return `hub refused the connection: this machine's credentials were revoked or its id belongs to another machine${detail}. Re-enrol this machine; retrying at the maximum backoff.`;
+  }
+  return undefined;
 }
 
 /** Same shape the hub accepts for `sshHost` in agent:register (see agentRegisterSchema). */
@@ -137,9 +156,16 @@ export class WsClient extends EventEmitter {
       }
     });
 
-    this.ws.on('close', () => {
+    this.ws.on('close', (code: number, reason: Buffer) => {
       this.stopHeartbeat();
       this.setState('disconnected');
+      const explanation = explainAuthClose(code, reason?.toString() ?? '');
+      if (explanation) {
+        (this.options.log ?? ((line: string) => process.stderr.write(`${line}\n`)))(explanation);
+        this.emit('authRefused', { code, message: explanation });
+        this.scheduleReconnect(true);
+        return;
+      }
       this.scheduleReconnect();
     });
 
@@ -187,12 +213,13 @@ export class WsClient extends EventEmitter {
     this.emit('stateChange', state);
   }
 
-  private scheduleReconnect(): void {
+  private scheduleReconnect(atMaxDelay = false): void {
     if (this.destroyed) return;
 
     const baseDelay = 1000;
-    const maxDelay = 30000;
-    const delay = Math.min(baseDelay * Math.pow(2, this.reconnectAttempts), maxDelay);
+    const delay = atMaxDelay
+      ? MAX_RECONNECT_DELAY_MS
+      : Math.min(baseDelay * Math.pow(2, this.reconnectAttempts), MAX_RECONNECT_DELAY_MS);
     this.reconnectAttempts++;
 
     this.reconnectTimer = setTimeout(() => {
