@@ -96,6 +96,17 @@ export function createDAL(db: Database.Database) {
   const outcomeIdsByClaudeStmt = db.prepare(
     'SELECT id FROM sessions WHERE id = ? OR claude_session_id = ?',
   );
+  const runningHubSessionsStmt = db.prepare(
+    "SELECT id, claude_session_id FROM sessions WHERE source = 'hub' AND status = 'running' AND machine_id = ? AND COALESCE(started_at, created_at) <= ?",
+  );
+  const endHubSessionStmt = db.prepare(
+    `UPDATE sessions SET status = ?, exit_code = COALESCE(?, exit_code), ended_at = ?, last_activity_at = ?,
+       claude_session_id = COALESCE(?, claude_session_id), outcome_summary = COALESCE(?, outcome_summary)
+     WHERE id = ? AND source = 'hub' AND status = 'running'`,
+  );
+  const touchHubSessionStmt = db.prepare(
+    "UPDATE sessions SET last_activity_at = ? WHERE id = ? AND source = 'hub' AND status = 'running'",
+  );
   const jobPrUrlStmt = db.prepare(
     'SELECT j.pr_url AS pr_url FROM sessions s JOIN jobs j ON j.id = s.job_id WHERE s.id = ?',
   );
@@ -427,6 +438,47 @@ export function createDAL(db: Database.Database) {
         changedIds.push(...ended);
         linkSessions(db, { sessionIds: changedIds });
         return { upserted: sessions.length, ended: ended.length, changedIds };
+      })();
+    },
+
+    /**
+     * Reconcile hub-started running sessions of a machine against the agent's snapshot, in one transaction.
+     * Absent sessions end as failed (lost); present ones that exited take their exit code; present running
+     * ones get a last-activity bump. Sessions started within the last 5 s are left alone (start race).
+     * agent_view rows are untouched. Returns the sessions that ended.
+     */
+    reconcileHubSessions(
+      machineId: string,
+      present: Array<{ sessionId: string; state: 'running' | 'exited'; exitCode?: number }>,
+    ): { ended: Array<{ id: string; status: 'completed' | 'failed'; lost: boolean }> } {
+      return db.transaction(() => {
+        const now = Math.floor(Date.now() / 1000);
+        const bySession = new Map(present.map((p) => [p.sessionId, p]));
+        const ended: Array<{ id: string; status: 'completed' | 'failed'; lost: boolean }> = [];
+        const rows = runningHubSessionsStmt.all(machineId, now - 5) as Array<{
+          id: string;
+          claude_session_id: string | null;
+        }>;
+        for (const row of rows) {
+          const entry = bySession.get(row.id);
+          if (entry?.state === 'running') {
+            touchHubSessionStmt.run(now, row.id);
+            continue;
+          }
+          const lost = entry === undefined;
+          const status = !lost && (entry.exitCode ?? 0) === 0 ? 'completed' : 'failed';
+          endHubSessionStmt.run(
+            status,
+            entry?.exitCode ?? null,
+            now,
+            now,
+            null,
+            lost ? 'Lost: the agent no longer reports this session after reconnect' : null,
+            row.id,
+          );
+          ended.push({ id: row.id, status, lost });
+        }
+        return { ended };
       })();
     },
 

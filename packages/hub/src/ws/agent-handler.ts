@@ -9,6 +9,7 @@ import {
   agentToHubSchema,
   type agentHistoryIndexSchema,
   type agentProjectsSchema,
+  type agentSessionsSnapshotSchema,
   type agentRegisterSchema,
   type HubToAgentMessage,
 } from '@chq/shared';
@@ -117,6 +118,9 @@ export class AgentHandler {
             break;
           case 'agent:session:ended':
             this.handleSessionEnded(msg);
+            break;
+          case 'agent:sessions:snapshot':
+            this.handleSessionsSnapshot(machineId, msg);
             break;
           case 'agent:recording:upload':
             this.handleRecordingUpload(msg);
@@ -483,6 +487,27 @@ export class AgentHandler {
     const session = this.dal.getSession(msg.sessionId);
     this.broadcastToDashboard({ type: 'session:updated', session });
     this.app.log.info({ sessionId: msg.sessionId, exitCode: msg.exitCode }, 'Session ended');
+  }
+
+  /** Reconcile hub-started sessions against the agent's own list; only for agents announcing `resync`. */
+  private handleSessionsSnapshot(
+    socketMachineId: string | null,
+    msg: z.infer<typeof agentSessionsSnapshotSchema>,
+  ): void {
+    if (!socketMachineId || socketMachineId !== msg.machineId) {
+      this.app.log.debug({ machineId: msg.machineId }, 'Sessions snapshot from unregistered socket dropped');
+      return;
+    }
+    if (!this.hasCapability(socketMachineId, 'resync')) return;
+    const { ended } = this.dal.reconcileHubSessions(socketMachineId, msg.sessions);
+    for (const { id, status, lost } of ended) {
+      // The engine's session_end resolves inbox items but marks the session completed; restore the real outcome.
+      this.attentionEngine?.apply({ sessionId: id, event: { kind: 'session_end' } });
+      if (status !== 'completed') this.dal.updateSession(id, { status });
+      const session = this.dal.getSession(id);
+      if (session) this.broadcastToDashboard({ type: 'session:updated', session });
+      this.app.log.info({ sessionId: id, status, lost }, 'Session reconciled on resync');
+    }
   }
 
   private handleRecordingUpload(msg: {
