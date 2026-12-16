@@ -37,3 +37,38 @@ describe('agent:history:index', () => {
     expect(agentHistoryIndexSchema.safeParse({ ...msg, sessions: [] }).success).toBe(true);
   });
 });
+
+describe('history summary cost fields', () => {
+  const mc = { model: 'm', costUsd: 1.5, inputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheCreationTokens: 4 };
+
+  it('accepts cache/thinking tokens, costSource and modelCosts', () => {
+    const r = historySummarySchema.safeParse({
+      ...base, cacheReadTokens: 5, cacheCreationTokens: 6, thinkingTokens: 7, costSource: 'cost-state', modelCosts: [mc],
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.thinkingTokens).toBe(7);
+      expect(r.data.costSource).toBe('cost-state');
+      expect(r.data.modelCosts).toEqual([mc]);
+    }
+  });
+
+  it('drops bad values without failing the summary', () => {
+    const r = historySummarySchema.safeParse({
+      ...base, cacheReadTokens: -1, thinkingTokens: 'x', costSource: 'guess', modelCosts: Array(9).fill(mc),
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.cacheReadTokens).toBeUndefined();
+      expect(r.data.thinkingTokens).toBeUndefined();
+      expect(r.data.costSource).toBeUndefined();
+      expect(r.data.modelCosts).toBeUndefined();
+    }
+  });
+
+  it('drops modelCosts holding a malformed entry', () => {
+    const r = historySummarySchema.safeParse({ ...base, modelCosts: [{ ...mc, costUsd: 'x' }] });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.modelCosts).toBeUndefined();
+  });
+});

@@ -481,6 +481,16 @@ export const agentSessionFactsSchema = z.object({
 });
 export type AgentSessionFactsMessage = z.infer<typeof agentSessionFactsSchema>;
 
+export const historyModelCostSchema = z.object({
+  model: z.string().max(128),
+  costUsd: z.number().nonnegative(),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  cacheReadTokens: z.number().int().nonnegative(),
+  cacheCreationTokens: z.number().int().nonnegative(),
+});
+export type HistoryModelCost = z.infer<typeof historyModelCostSchema>;
+
 export const historySummarySchema = z.object({
   sessionId: z.string().uuid(),
   path: z.string().max(1024),
@@ -506,6 +516,12 @@ export const historySummarySchema = z.object({
   costUsd: z.number().nonnegative().optional().catch(undefined),
   inputTokens: z.number().int().nonnegative().optional().catch(undefined),
   outputTokens: z.number().int().nonnegative().optional().catch(undefined),
+  cacheReadTokens: z.number().int().nonnegative().optional().catch(undefined),
+  cacheCreationTokens: z.number().int().nonnegative().optional().catch(undefined),
+  thinkingTokens: z.number().int().nonnegative().optional().catch(undefined),
+  /** Where the cost came from: the transcript's cost-state line, or summed message usage (no USD). */
+  costSource: z.enum(['cost-state', 'usage']).optional().catch(undefined),
+  modelCosts: z.array(historyModelCostSchema).max(8).optional().catch(undefined),
   projectKey: z.string().max(512).optional().catch(undefined),
   /** sha1 of the first 4 KiB of the transcript; a change means the file was rewritten. */
   headHash: z.string().max(64).optional().catch(undefined),
