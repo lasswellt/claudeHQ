@@ -11,7 +11,7 @@ import {
   SENSITIVE_PATH_PATTERN,
 } from '../approvals/engine.js';
 import type { AuditLogger } from '../audit-log.js';
-import { verifyToken } from '../auth.js';
+import { authenticateHook, hookMachineId } from './hooks.js';
 import { ApprovalWaiter, type ApprovalWaitResult } from '../approvals/waiter.js';
 
 /** held_reason is capped at 500 chars by approvalRequestSchema. */
@@ -38,7 +38,6 @@ export async function approvalRoutes(
     waiter.cancelAll();
   });
 
-  const MACHINE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
   const insertMachineStmt = db.prepare(
     "INSERT OR IGNORE INTO machines (id, last_seen, status) VALUES (?, unixepoch(), 'offline')",
   );
@@ -120,12 +119,8 @@ export async function approvalRoutes(
   });
 
   app.post('/hooks/permission-request', async (req, reply) => {
-    const expectedToken = process.env.CHQ_HOOK_TOKEN;
-    const providedToken = req.headers['x-hook-token'];
-    const tokenOk = expectedToken
-      ? typeof providedToken === 'string' && verifyToken(providedToken, expectedToken)
-      : process.env.CHQ_INSECURE_DEV === '1';
-    if (!tokenOk) return reply.code(401).send({ error: 'Unauthorized' });
+    const auth = authenticateHook(db, req.headers);
+    if (!auth) return reply.code(401).send({ error: 'Unauthorized' });
 
     const parsed = hookPayloadSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -138,9 +133,7 @@ export async function approvalRoutes(
     // Look up session to get machine_id; register sessions the hub didn't spawn.
     let session = getSessionMachineStmt.get(sessionId) as { machine_id: string } | undefined;
     if (!session) {
-      const header = req.headers['x-chq-machine'];
-      const machineId =
-        typeof header === 'string' && MACHINE_ID_RE.test(header) ? header : 'unknown';
+      const machineId = hookMachineId(auth, req.headers);
       registerAgentViewSession(sessionId, machineId, parsed.data.cwd ?? '');
       session = { machine_id: machineId };
     }

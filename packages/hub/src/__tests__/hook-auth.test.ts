@@ -6,6 +6,7 @@ import { createDAL } from '../dal.js';
 import { createAuditLogger } from '../audit-log.js';
 import { hookRoutes } from '../routes/hooks.js';
 import { approvalRoutes } from '../routes/approvals.js';
+import { createEnrollmentCode, redeemEnrollmentCode } from '../machine-auth.js';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
 const TOKEN = 'test-hook-token';
@@ -122,5 +123,58 @@ describe('hook events for sessions the hub has not seen', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(dal.getSession(SESSION_ID)).toMatchObject({ machine_id: 'unknown' });
+  });
+});
+
+describe('machine hook tokens decide the machine', () => {
+  let app: FastifyInstance;
+  let dal: ReturnType<typeof createDAL>;
+  let hookToken: string;
+
+  beforeEach(async () => {
+    vi.stubEnv('CHQ_HOOK_TOKEN', TOKEN);
+    vi.stubEnv('CHQ_INSECURE_DEV', '');
+    vi.stubEnv('CHQ_ALLOW_SHARED_TOKENS', '');
+    const db = initDatabase(':memory:');
+    dal = createDAL(db);
+    const redeemed = redeemEnrollmentCode(db, createEnrollmentCode(db).code, 'laptop');
+    if (!redeemed) throw new Error('enrolment failed');
+    hookToken = redeemed.hookToken;
+    app = Fastify();
+    await hookRoutes(app, dal, undefined, db);
+    await approvalRoutes(app, db, createAuditLogger(db), () => {}, { waitMs: 50 });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    vi.unstubAllEnvs();
+  });
+
+  const post = (url: string, headers: Record<string, string>) =>
+    app.inject({ method: 'POST', url, headers, payload: { session_id: SESSION_ID, cwd: '/w' } });
+
+  for (const url of ['/hooks/stop', '/hooks/permission-request']) {
+    it(`${url}: own token wins over a spoofed x-chq-machine header`, async () => {
+      const res = await post(url, { 'x-hook-token': hookToken, 'x-chq-machine': 'victim' });
+      expect(res.statusCode).not.toBe(401);
+      expect(dal.getSession(SESSION_ID)).toMatchObject({ machine_id: 'laptop' });
+    });
+  }
+
+  it('shared token keeps using the x-chq-machine header', async () => {
+    const res = await post('/hooks/stop', { 'x-hook-token': TOKEN, 'x-chq-machine': 'devbox' });
+    expect(res.statusCode).toBe(200);
+    expect(dal.getSession(SESSION_ID)).toMatchObject({ machine_id: 'devbox' });
+  });
+
+  it('shared token is refused when shared tokens are disallowed', async () => {
+    vi.stubEnv('CHQ_ALLOW_SHARED_TOKENS', '0');
+    expect((await post('/hooks/stop', { 'x-hook-token': TOKEN })).statusCode).toBe(401);
+    expect((await post('/hooks/stop', { 'x-hook-token': hookToken })).statusCode).toBe(200);
+  });
+
+  it('an unknown token is 401', async () => {
+    expect((await post('/hooks/stop', { 'x-hook-token': 'chqh_bogus' })).statusCode).toBe(401);
   });
 });
