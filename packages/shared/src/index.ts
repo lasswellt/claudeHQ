@@ -138,6 +138,15 @@ export {
   type AgentSessionsSnapshotMessage,
   hubWelcomeSchema,
   type HubWelcomeMessage,
+  HISTORY_CONTENT_CAPABILITY,
+  historyMessageSchema,
+  type HistoryMessage,
+  agentHistoryContentSchema,
+  type AgentHistoryContentMessage,
+  hubHistoryWantSchema,
+  type HubHistoryWantMessage,
+  hubHistoryAckSchema,
+  type HubHistoryAckMessage,
 } from './protocol.js';
 
 export {
