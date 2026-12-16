@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "wave4-data-trust",
-  "updated": "2026-12-16T01:39:19Z",
+  "updated": "2026-12-16T01:40:51Z",
   "tasks": [
     {
       "id": "T-001",
@@ -137,11 +137,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:40:51Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-version.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 726,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:40:46\n\u001b[2m   Duration \u001b[22m 414ms\u001b[2m (transform 96ms, setup 0ms, import 184ms, tests 156ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:40:47Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/dal.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 871,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m35 passed\u001b[39m\u001b[22m\u001b[90m (35)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:40:47\n\u001b[2m   Duration \u001b[22m 551ms\u001b[2m (transform 56ms, setup 0ms, import 72ms, tests 402ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:40:48Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/agent-handler-reconnect.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 726,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:40:48\n\u001b[2m   Duration \u001b[22m 405ms\u001b[2m (transform 103ms, setup 0ms, import 197ms, tests 130ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:40:49Z"
+          },
+          {
+            "cmd": "grep -qE 'sendToAgentIfCapable' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:49Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2402,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:51Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: version.md §1 (heartbeat clobbers meta at dal.ts:72-73; register stores hub arch at agent-handler.ts:269), §3 policy. MIN_AGENT_PROTOCOL flags, never refuses. Add sendToAgentIfCapable returning sent|offline|unsupported.",
       "reuse": {
@@ -185,11 +227,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:40:09Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/ws-client-register.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 530,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m10 passed\u001b[39m\u001b[22m\u001b[90m (10)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:40:08\n\u001b[2m   Duration \u001b[22m 195ms\u001b[2m (transform 54ms, setup 0ms, import 119ms, tests 4ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:40:08Z"
+          },
+          {
+            "cmd": "grep -qE 'protocolVersion' packages/agent/src/ws-client.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:08Z"
+          },
+          {
+            "cmd": "grep -qE \"on[(]'parseError'\" packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:08Z"
+          },
+          {
+            "cmd": "! grep -q \"'0.1.0'\" packages/agent/src/daemon.ts packages/agent/src/cli.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:08Z"
+          },
+          {
+            "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 1430,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:09Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: version.md §1-§2 (literal '0.1.0' at daemon.ts:210, cli.ts:14; parseError has no listener). Build id from CHQ_BUILD_ID env or packages/agent/dist/build-info.json (written by install-agent.sh in T-004); 'unknown' when absent. Rate-limit the parse warning."
     },
@@ -232,11 +316,60 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:39:57Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'ARG CHQ_BUILD_ID' Dockerfile.hub",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:39:54Z"
+          },
+          {
+            "cmd": "grep -qE 'CHQ_BUILD_ID' deploy/unraid/docker-compose.yml",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:39:54Z"
+          },
+          {
+            "cmd": "grep -qE 'build-info.json' scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:39:54Z"
+          },
+          {
+            "cmd": "bash -n scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:39:54Z"
+          },
+          {
+            "cmd": "grep -qE 'protocolVersion' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:39:54Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2611,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:39:57Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: version.md §2. .dockerignore excludes .git so use a build arg CHQ_BUILD_ID (compose: ${CHQ_BUILD_ID:-dev}). install-agent.sh: git rev-parse before the tar, write packages/agent/dist/build-info.json after the build. Replace the literal '0.1.0' in server.ts /health."
     },
@@ -365,7 +498,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "research: version.md §3. Compare machine.meta.protocolVersion with PROTOCOL_VERSION from @chq/shared/browser (missing = 1 = outdated). Console pages: plain text tag, no Vuetify chip.",
+      "notes": "research: version.md §3. Compare machine.meta.protocolVersion with PROTOCOL_VERSION from @chq/shared/browser (missing = 1 = outdated). Console pages: plain text tag, no Vuetify chip. scope+packages/shared/src/types.ts: widen MachineRecord.meta with optional buildId, protocolVersion, capabilities, outdated (T-002 stores them; rebuild shared dist).",
       "reuse": {
         "decision": "create",
         "searched": "rg -n 'agentOutdated' packages/",
@@ -538,6 +671,14 @@
         {
           "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
           "timeout": 240
+        },
+        {
+          "cmd": "grep -qE 'hookRoutes[(]app, *dal, *attentionEngine, *db' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'authenticateHook' packages/hub/src/server.ts",
+          "timeout": 10
         }
       ],
       "passes": false,
@@ -546,7 +687,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "research: auth.md §2 binding rules, §5 T5. 4403 on mismatch; legacy (shared-token) socket may not register a machine with active credentials; one machineId guard before the switch; agentHandler.disconnect(machineId, code); record machines.last_auth. assertAuthConfig no longer requires CHQ_AGENT_TOKEN/CHQ_HOOK_TOKEN.",
+      "notes": "research: auth.md §2 binding rules, §5 T5. 4403 on mismatch; legacy (shared-token) socket may not register a machine with active credentials; one machineId guard before the switch; agentHandler.disconnect(machineId, code); record machines.last_auth. assertAuthConfig no longer requires CHQ_AGENT_TOKEN/CHQ_HOOK_TOKEN. ALSO (from T-011): in server.ts pass db as the 4th arg to hookRoutes so machine hook tokens work, and make hookRequestAuthenticated use authenticateHook(db, headers) from routes/hooks.ts.",
       "reuse": {
         "decision": "create",
         "searched": "rg -n over packages/ for the existing test and module names",
@@ -583,11 +724,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:40:36Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/hook-auth.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1151,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m24 passed\u001b[39m\u001b[22m\u001b[90m (24)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:40:31\n\u001b[2m   Duration \u001b[22m 840ms\u001b[2m (transform 118ms, setup 0ms, import 213ms, tests 552ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:40:32Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/approval-longpoll.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 1004,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:40:33\n\u001b[2m   Duration \u001b[22m 683ms\u001b[2m (transform 102ms, setup 0ms, import 199ms, tests 414ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:40:33Z"
+          },
+          {
+            "cmd": "grep -qE \"resolveMachineAuth[(]'hook'\" packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:33Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2383,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:40:36Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: auth.md §1 (three copies: hooks.ts:18-30, approvals.ts:122-128, server.ts:167-173), §5 T6. Shared token keeps today's behaviour.",
       "reuse": {
