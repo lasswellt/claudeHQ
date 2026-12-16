@@ -20,9 +20,13 @@ describe('assertAuthConfig', () => {
   it('passes with all tokens', () => {
     expect(() => assertAuthConfig(full)).not.toThrow();
   });
-  it('throws when any token is missing or empty', () => {
+  it('throws when the dashboard token is missing or empty', () => {
     expect(() => assertAuthConfig({})).toThrow(/CHQ_DASHBOARD_TOKEN/);
-    expect(() => assertAuthConfig({ ...full, CHQ_HOOK_TOKEN: '' })).toThrow(/CHQ_HOOK_TOKEN/);
+    expect(() => assertAuthConfig({ ...full, CHQ_DASHBOARD_TOKEN: '' })).toThrow(/CHQ_DASHBOARD_TOKEN/);
+  });
+  it('does not require the shared agent/hook tokens (enrolled machines use their own)', () => {
+    expect(() => assertAuthConfig({ CHQ_DASHBOARD_TOKEN: 'a' })).not.toThrow();
+    expect(() => assertAuthConfig({ ...full, CHQ_HOOK_TOKEN: '', CHQ_AGENT_TOKEN: '' })).not.toThrow();
   });
   it('does not throw with CHQ_INSECURE_DEV=1 and warns', () => {
     const warns: string[] = [];
