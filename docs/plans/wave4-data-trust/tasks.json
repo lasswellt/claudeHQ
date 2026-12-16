@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "wave4-data-trust",
-  "updated": "2026-12-16T01:50:22Z",
+  "updated": "2026-12-16T01:52:39Z",
   "tasks": [
     {
       "id": "T-001",
@@ -2202,11 +2202,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:51:22Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/history-content-retention.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 564,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:51:16\n\u001b[2m   Duration \u001b[22m 248ms\u001b[2m (transform 66ms, setup 0ms, import 129ms, tests 42ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:51:17Z"
+          },
+          {
+            "cmd": "grep -qE 'historyContentMaxMb' packages/shared/src/config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:17Z"
+          },
+          {
+            "cmd": "grep -qE 'maxPayload' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:17Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+            "exit": 0,
+            "duration_ms": 2700,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:19Z"
+          },
+          {
+            "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+            "exit": 0,
+            "duration_ms": 2468,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:22Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: history.md §3 caps, §5 maxPayload 72 MiB. Config keys historyContentMaxMb (2048), historyContentMaxPerSessionMb (8). Pruned sessions get content_state 'pruned'. Rebuild shared dist.",
       "reuse": {
@@ -2240,11 +2282,39 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:52:01Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/conversation.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 740,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m9 passed\u001b[39m\u001b[22m\u001b[90m (9)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:51:53\n\u001b[2m   Duration \u001b[22m 311ms\u001b[2m (transform 37ms, setup 0ms, import 80ms, tests 10ms, environment 144ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:51:54Z"
+          },
+          {
+            "cmd": "grep -qE \"defineStore[(]'conversation'\" packages/dashboard/app/stores/conversation.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:54Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 7237,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:52:01Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "",
       "reuse": {
@@ -2286,6 +2356,10 @@
         {
           "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
           "timeout": 600
+        },
+        {
+          "cmd": "grep -qE 'query[.]message|query\\[.message.\\]' packages/dashboard/app/components/session/ConversationPanel.vue",
+          "timeout": 10
         }
       ],
       "passes": false,
@@ -2294,7 +2368,7 @@
       "attempts": 0,
       "last_verify": null,
       "origin": "plan",
-      "notes": "research: history.md §6. Falls back to the agent tail when content_state is none. Console rules: plain HTML, scoped CSS, no mdi, >=44px targets. Render snippets/marks without v-html.",
+      "notes": "research: history.md §6. Falls back to the agent tail when content_state is none. Console rules: plain HTML, scoped CSS, no mdi, >=44px targets. Render snippets/marks without v-html. ALSO (from T-030): search hits link to /sessions/:id?message=<seq>; ConversationPanel reads route.query.message, loads around it and scrolls it into view (highlighted).",
       "reuse": {
         "decision": "create",
         "searched": "rg -n 'ToolCall' packages/",
@@ -2333,11 +2407,46 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:52:32Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/history.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 675,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:52:24\n\u001b[2m   Duration \u001b[22m 290ms\u001b[2m (transform 34ms, setup 0ms, import 74ms, tests 11ms, environment 131ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:52:24Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/console/__tests__/command-bar.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 759,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:52:25\n\u001b[2m   Duration \u001b[22m 378ms\u001b[2m (transform 89ms, setup 0ms, import 137ms, tests 30ms, environment 134ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:52:25Z"
+          },
+          {
+            "cmd": "grep -qE 'searchContent' packages/dashboard/app/stores/history.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:52:25Z"
+          },
+          {
+            "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx nuxt typecheck)",
+            "exit": 0,
+            "duration_ms": 6841,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:52:32Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: history.md §6 search UI. mode=content in the URL; snippet markers \\u0002/\\u0003 rendered as <mark> without v-html; empty, loading, error states.",
       "reuse": {
@@ -2371,11 +2480,39 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
-      "attempts": 0,
-      "last_verify": null,
+      "attempts": 1,
+      "last_verify": {
+        "ts": "2026-12-16T01:51:11Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/protocol-history.test.ts --reporter=dot)",
+            "exit": 0,
+            "duration_ms": 577,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:51:08\n\u001b[2m   Duration \u001b[22m 229ms\u001b[2m (transform 81ms, setup 0ms, import 147ms, tests 8ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-12-16T01:51:08Z"
+          },
+          {
+            "cmd": "grep -qE 'modelCosts' packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:08Z"
+          },
+          {
+            "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsup >/dev/null)",
+            "exit": 0,
+            "duration_ms": 2853,
+            "tail": "",
+            "recorded_at": "2026-12-16T01:51:11Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research: costs.md §4.3 T1. All new fields .optional().catch(undefined); modelCosts max 8. Rebuild shared dist.",
       "reuse": {

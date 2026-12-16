@@ -30,3 +30,6 @@ Ruling: T-022 role CHECK lacked 'system' which T-023 emits for oversize-line ski
 ## 2026-12-16T01:50:26Z build wave 7 4/4 done (T-018 a945423, T-024 ddcf5c6+fix, T-025 fea6e89, T-026 0614504+wiring)
 Ruling: T-026 server.ts historyRoutes lacked db; main thread wired it + added check (T-026, round 1)
 Ruling: T-024 refusal chunks carry headHash ''; hub DAL now keeps stored head_hash on '' to avoid a re-pull loop (T-024, round 1)
+## 2026-12-16T01:50:26Z build wave 8 start: T-027 T-028 T-030 T-031
+## 2026-12-16T01:52:39Z build wave 8 4/4 done (T-027 dfca2c3, T-028 fb2cbfa, T-030 02de1c2, T-031 ebe4ea3)
+Ruling: T-030 ?message deep link folded into T-029 notes + 1 check; parseSnippet test deferred to integration pass
