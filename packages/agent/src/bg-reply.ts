@@ -18,23 +18,29 @@ export interface BgReplierDeps {
   quietMs?: number;
   maxWaitMs?: number;
   detachAfterMs?: number;
+  /** Pause between the text and the Enter key; see buildReplyBody. */
+  submitDelayMs?: number;
 }
 
 const PASTE_START = '\x1b[200~';
 const PASTE_END = '\x1b[201~';
 
 /**
- * Keystrokes that submit `text` as one turn. Multi-line text is sent as a bracketed
- * paste so embedded newlines do not submit early; a paste terminator inside the text is stripped.
+ * Keystrokes that type `text` into the prompt, without submitting it. Multi-line text is
+ * sent as a bracketed paste so embedded newlines do not submit early; a paste terminator
+ * inside the text is stripped. The Enter key (SUBMIT_KEY) must follow as a separate write:
+ * Claude Code treats one burst of text plus CR as a paste and leaves the CR in the input.
  */
-export function buildSubmitInput(text: string): string {
+export function buildReplyBody(text: string): string {
   let body = text.replace(/\r\n?/g, '\n');
   for (let prev = ''; prev !== body; ) {
     prev = body;
     body = body.split(PASTE_END).join('').split(PASTE_START).join('');
   }
-  return body.includes('\n') ? `${PASTE_START}${body}${PASTE_END}\r` : `${body}\r`;
+  return body.includes('\n') ? `${PASTE_START}${body}${PASTE_END}` : body;
 }
+
+export const SUBMIT_KEY = '\r';
 
 /**
  * Replies to a background session through its attach PTY, so the same session
@@ -46,20 +52,21 @@ export class BgReplier {
   private readonly quietMs: number;
   private readonly maxWaitMs: number;
   private readonly detachAfterMs: number;
+  private readonly submitDelayMs: number;
 
   constructor(private readonly deps: BgReplierDeps) {
     this.quietMs = deps.quietMs ?? 1500;
     this.maxWaitMs = deps.maxWaitMs ?? 15_000;
     this.detachAfterMs = deps.detachAfterMs ?? 30_000;
+    this.submitDelayMs = deps.submitDelayMs ?? 150;
     deps.pool.on('detached', (id) => this.forget(id));
   }
 
   /** @returns forkedSessionId only when the fallback forked a copy */
   async reply(sessionId: string, text: string): Promise<{ forkedSessionId?: string }> {
     const { pool } = this.deps;
-    const input = buildSubmitInput(text);
     if (pool.has(sessionId)) {
-      if (pool.write(sessionId, input)) {
+      if (await this.submit(sessionId, text)) {
         if (this.auto.has(sessionId)) this.armDetach(sessionId);
         return {};
       }
@@ -70,7 +77,7 @@ export class BgReplier {
       pool.attach(sessionId, this.deps.attachOpts());
       this.auto.set(sessionId, null);
       ready = await this.waitUntilQuiet(sessionId);
-      if (ready && pool.write(sessionId, input)) {
+      if (ready && (await this.submit(sessionId, text))) {
         if (this.auto.has(sessionId)) this.armDetach(sessionId);
         return {};
       }
@@ -79,6 +86,14 @@ export class BgReplier {
     }
     this.releaseAuto(sessionId, true);
     return this.deps.fallback(sessionId, text);
+  }
+
+  /** Types the text, pauses, then presses Enter as its own write so it is not read as part of a paste. */
+  private async submit(sessionId: string, text: string): Promise<boolean> {
+    const { pool } = this.deps;
+    if (!pool.write(sessionId, buildReplyBody(text))) return false;
+    await new Promise<void>((resolve) => setTimeout(resolve, this.submitDelayMs));
+    return pool.write(sessionId, SUBMIT_KEY);
   }
 
   /** The dashboard attached the session: stop managing it so it is never auto-detached. */

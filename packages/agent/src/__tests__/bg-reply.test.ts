@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BgReplier, buildSubmitInput, type ReplyPool } from '../bg-reply.js';
+import { BgReplier, buildReplyBody, type ReplyPool } from '../bg-reply.js';
 import type { AttachOptions } from '../attach-pool.js';
 
 const ID = 'babd7721-4829-4908-a473-477d40bfd81f';
@@ -50,25 +50,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('buildSubmitInput', () => {
-  it('appends CR for single-line text', () => {
-    expect(buildSubmitInput('hello')).toBe('hello\r');
+describe('buildReplyBody', () => {
+  it('leaves single-line text as is, with no CR', () => {
+    expect(buildReplyBody('hello')).toBe('hello');
   });
   it('wraps multi-line text in bracketed paste and strips embedded terminators', () => {
-    expect(buildSubmitInput('a\r\nb')).toBe('\x1b[200~a\nb\x1b[201~\r');
-    expect(buildSubmitInput('a\nb\x1b[201~c')).toBe('\x1b[200~a\nbc\x1b[201~\r');
+    expect(buildReplyBody('a\r\nb')).toBe('\x1b[200~a\nb\x1b[201~');
+    expect(buildReplyBody('a\nb\x1b[201~c')).toBe('\x1b[200~a\nbc\x1b[201~');
   });
   it('strips nested paste markers until none survive', () => {
-    expect(buildSubmitInput('a\nb\x1b[2\x1b[201~01~c')).toBe('\x1b[200~a\nbc\x1b[201~\r');
-    expect(buildSubmitInput('a\nb\x1b[20\x1b[200~0~c')).toBe('\x1b[200~a\nbc\x1b[201~\r');
+    expect(buildReplyBody('a\nb\x1b[2\x1b[201~01~c')).toBe('\x1b[200~a\nbc\x1b[201~');
+    expect(buildReplyBody('a\nb\x1b[20\x1b[200~0~c')).toBe('\x1b[200~a\nbc\x1b[201~');
   });
 });
 
 describe('BgReplier', () => {
   it('writes straight to an already-attached session without forking or detaching', async () => {
     pool.attached.add(ID);
-    expect(await replier.reply(ID, 'hi')).toEqual({});
-    expect(pool.log).toEqual(['write:"hi\\r"']);
+    const p = replier.reply(ID, 'hi');
+    await vi.advanceTimersByTimeAsync(150);
+    expect(await p).toEqual({});
+    expect(pool.log).toEqual(['write:"hi"', 'write:"\\r"']);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(pool.has(ID)).toBe(true);
     expect(fallback).not.toHaveBeenCalled();
@@ -83,16 +85,17 @@ describe('BgReplier', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(pool.log).toEqual(['attach']);
     await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(150);
     expect(await p).toEqual({});
-    expect(pool.log).toEqual(['attach', 'write:"hi\\r"']);
+    expect(pool.log).toEqual(['attach', 'write:"hi"', 'write:"\\r"']);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(pool.log).toEqual(['attach', 'write:"hi\\r"', 'detach']);
+    expect(pool.log).toEqual(['attach', 'write:"hi"', 'write:"\\r"', 'detach']);
   });
 
   it('does not auto-detach once the dashboard takes the attach over', async () => {
     const p = replier.reply(ID, 'hi');
     pool.emit('output', ID);
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(1650);
     await p;
     replier.release(ID);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -121,7 +124,22 @@ describe('BgReplier', () => {
 
   it('sends multi-line text as bracketed paste', async () => {
     pool.attached.add(ID);
-    await replier.reply(ID, 'a\nb');
-    expect(pool.log).toEqual([`write:${JSON.stringify('\x1b[200~a\nb\x1b[201~\r')}`]);
+    const p = replier.reply(ID, 'a\nb');
+    await vi.advanceTimersByTimeAsync(150);
+    await p;
+    expect(pool.log).toEqual([`write:${JSON.stringify('\x1b[200~a\nb\x1b[201~')}`, 'write:"\\r"']);
+  });
+
+  // Regression: Claude Code read "text\r" in one burst as a paste and left the CR in the
+  // input box, so Inbox replies sat unsent. The Enter key must be its own, later write.
+  it('presses Enter only after a pause, as a separate write', async () => {
+    pool.attached.add(ID);
+    const p = replier.reply(ID, 'go');
+    expect(pool.log).toEqual(['write:"go"']);
+    await vi.advanceTimersByTimeAsync(149);
+    expect(pool.log).toEqual(['write:"go"']);
+    await vi.advanceTimersByTimeAsync(1);
+    await p;
+    expect(pool.log).toEqual(['write:"go"', 'write:"\\r"']);
   });
 });
