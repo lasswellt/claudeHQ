@@ -13,6 +13,7 @@ import { createDAL } from './dal.js';
 import { createAuditLogger } from './audit-log.js';
 import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
+import { machineAuthRoutes } from './routes/machine-auth.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { resumeRoutes } from './routes/resume.js';
 import { projectRoutes } from './routes/projects.js';
@@ -256,7 +257,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   // clients into one bucket. The onRoute hook must precede the plugin so its
   // per-route login override (10/min) is seen by the plugin's own onRoute hook.
   app.addHook('onRoute', (route) => {
-    if (route.method === 'POST' && route.url === '/api/auth/login') {
+    if (route.method === 'POST' && (route.url === '/api/auth/login' || route.url === '/api/enroll')) {
       route.config = { ...route.config, rateLimit: { max: 10, timeWindow: '1 minute' } };
     }
   });
@@ -354,6 +355,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
 
   // REST routes
   await machineRoutes(app, dal);
+  await machineAuthRoutes(app, db, auditLogger);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
   await projectRoutes(app, db, agentHandler, auditLogger);
   await resumeRoutes(app, dal, agentHandler, auditLogger);

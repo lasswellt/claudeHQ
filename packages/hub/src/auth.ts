@@ -4,7 +4,8 @@ import { z } from 'zod';
 
 export const SESSION_COOKIE = 'chq_session';
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
-const LOGIN_DELAY_MS = 250;
+/** Delay applied to failed login / enrolment attempts. */
+export const LOGIN_DELAY_MS = 250;
 
 const loginSchema = z.object({ token: z.string().min(1) });
 
@@ -72,6 +73,8 @@ export interface AuthHandle {
 
 function isExempt(p: string): boolean {
   if (p === '/health' || p === '/api/auth/login' || p === '/api/auth/logout') return true;
+  // Code-authenticated; the route checks the one-time enrolment code itself.
+  if (p === '/api/enroll') return true;
   if (p.startsWith('/hooks/') || p === '/ws/agent') return true;
   // /ws/dashboard closes with 4401 in its own handler (isAuthenticated).
   if (p === '/ws/dashboard') return true;
