@@ -34,7 +34,29 @@ const allSections: HelpSection[] = [
       },
       {
         q: 'How do I connect an agent on a remote machine?',
-        a: `On the remote machine, run the installer with the hub address and a machine name:\n\`\`\`\nscripts/install-agent.sh --hub-url ws://YOUR_HUB_IP:7700 --machine-id my-remote-pc\n\`\`\`\nIf both machines are on the same **Tailscale** network, use the Tailscale IP (100.x.x.x).`,
+        a: `On the remote machine, run the installer with the hub address and a machine name:\n\`\`\`\nscripts/install-agent.sh --hub-url ws://YOUR_HUB_IP:7700 --machine-id my-remote-pc\n\`\`\`\nIf both machines are on the same **Tailscale** network, use the Tailscale IP (100.x.x.x).\n\nTo give the machine its own credentials, enrol it instead (see **Machines, versions & enrolment**).`,
+      },
+    ],
+  },
+  {
+    title: 'Machines, versions & enrolment',
+    icon: 'mdi-server',
+    content: [
+      {
+        q: 'How do I enrol a machine?',
+        a: 'Open the machine page and click **Enrol**. The dialog shows a one-time code and the install command. The code is shown only once, works once and expires after 10 minutes; **New code** makes another. On the machine, run:\n```\nscripts/install-agent.sh --hub-url wss://YOUR_HUB --machine-id my-machine --enroll\n```\nThe script asks for the code at a prompt, or reads `CHQ_ENROLL_CODE` from the environment. Never pass the code as an argument. The hub then issues that machine its own agent and hook tokens, and the script stores them in the agent env files. Enrolling a machine again rotates its tokens.',
+      },
+      {
+        q: 'What are per-machine credentials?',
+        a: 'An enrolled agent can only connect as its own machine, and its tokens can be revoked on the machine page without touching other machines. **Revoke** disconnects the agent until it is enrolled again. A machine without credentials still uses the shared token; the machine page says so.',
+      },
+      {
+        q: 'What does "agent out of date" mean?',
+        a: 'Each machine shows its agent version and build. The tag **agent out of date** appears when the agent speaks an older protocol than this hub, or the hub has flagged it at registration. Update by running `scripts/install-agent.sh` again on that machine; it upgrades in place and restarts the agent. A machine that has never registered shows version `unknown`, not out of date.',
+      },
+      {
+        q: 'What happens to sessions when an agent reconnects?',
+        a: 'Agents that announce the `resync` capability send a snapshot of their own sessions after connecting. The hub compares it with its records and closes hub-started sessions that ended while the link was down, so they do not stay stuck as running.',
       },
     ],
   },
@@ -122,6 +144,50 @@ const allSections: HelpSection[] = [
     ],
   },
   {
+    title: 'Sign-ins & Security Settings',
+    icon: 'mdi-account-lock',
+    content: [
+      {
+        q: 'Where do I see who is signed in?',
+        a: 'Go to **Settings > Security**. **Your sign-ins** lists every active dashboard sign-in with its device, IP address, when it started, when it was last seen and when it expires. Your current device is marked **this device**. **Revoke** ends another sign-in at once and closes its live connection.',
+      },
+      {
+        q: 'How do I log out everywhere?',
+        a: 'On **Settings > Security** use **Log out** (this device), **Log out other devices**, or **Log out everywhere**. Each asks for confirmation. Everywhere also signs you out of this device.',
+      },
+      {
+        q: 'What is the shared machine token switch?',
+        a: 'Machines that are not enrolled connect with the shared agent token. **Settings > Security > Shared machine token** shows whether the hub still accepts it and lists the machines seen using it in the last 7 days. Once every machine is enrolled, **Turn off shared token** refuses it. Turn it back on if a machine needs to connect before it is enrolled.',
+      },
+    ],
+  },
+  {
+    title: 'Stored Conversations & Search',
+    icon: 'mdi-text-search',
+    content: [
+      {
+        q: 'What conversation text does Claude HQ store?',
+        a: 'The hub pulls the transcript of past Claude Code sessions from enrolled agents and keeps the messages: your prompts, Claude\'s replies, tool calls with short summaries and results. Large tool inputs and results are shortened and marked truncated. The conversation view on a session page reads this stored copy and pages forward through it; tool calls are collapsed and open to show their detail.',
+      },
+      {
+        q: 'What is scrubbed before it is stored?',
+        a: 'The agent scrubs secrets (API keys, tokens, credentials) from every string before it leaves the machine, and the hub scrubs again when it serves a message. Scrubbing matches known patterns, so it is a safety net and not a guarantee. Do not paste secrets into prompts.',
+      },
+      {
+        q: 'How much is kept?',
+        a: 'Stored content is capped per session (8 MB by default) and in total (2048 MB by default). Sessions over the per-session cap are pruned first, then the oldest sessions go until the total fits. A pruned session keeps its summary but its text is no longer searchable. The caps are the hub settings `historyContentMaxPerSessionMb` and `historyContentMaxMb`.',
+      },
+      {
+        q: 'How do I search conversations?',
+        a: 'Three places:\n- **Sessions > History**: set **Search in** to **Conversation text**, then type words from the conversation\n- **Project home**: use **Search conversations** to search only that project\n- **Command bar**: start the query with `?`, for example `?migration error`\n\nResults show the matching snippet. Searches use at most 8 words and 200 characters, and return up to 500 matches over 10 pages (**More results** loads the next page).',
+      },
+      {
+        q: 'How do I forget a conversation?',
+        a: 'Forgetting deletes the stored text of one session and removes it from search. The session record, its summary and its cost stay. It is recorded in the audit log, and the session is marked pruned so it is not pulled again. Call `DELETE /api/sessions/:id/messages`; the dashboard has no button for it yet.',
+      },
+    ],
+  },
+  {
     title: 'GitHub Integration',
     feature: 'github',
     icon: 'mdi-github',
@@ -160,11 +226,15 @@ const allSections: HelpSection[] = [
     content: [
       {
         q: 'How is cost tracked?',
-        a: 'Claude Code reports `total_cost_usd` and token usage in its output. Claude HQ stores this per session and aggregates it:\n- **Today / Week / Month** summary\n- **By repository** breakdown\n- **By machine** breakdown\n\nView the **Costs** page for the full dashboard.',
+        a: 'Cost comes from two sources and the Costs page keeps them apart:\n- **From transcript** — read from a session\'s transcript when history is ingested. It is dated by the session\'s last activity, and history imported later never counts as live spend\n- **Live** — reported while Claude Code runs, through OpenTelemetry. The agent turns telemetry on for Claude Code and sends it to the hub with the hook token; the token is never written to Claude settings\n\nToday, week and month totals show Live and From transcript side by side and are counted by when the spend happened.',
+      },
+      {
+        q: 'Is there a cost by project?',
+        a: 'Yes. **Cost by Project** on the **Costs** page groups spend by project, again split into Live and From transcript. Sessions outside any project are grouped on their own.',
       },
       {
         q: 'How do budgets work?',
-        a: 'Configure budgets via `PUT /api/costs/budget`:\n- **Per-session max** — kills session if cost exceeds limit\n- **Per-machine daily** — stops scheduling on that machine\n- **Global daily** — stops all new sessions\n\nAlerts fire at 50%, 75%, 90%, and 100% thresholds.',
+        a: 'Configure budgets via `PUT /api/costs/budget`:\n- **Per-session max** — kills session if cost exceeds limit\n- **Per-machine daily** — stops scheduling on that machine\n- **Global daily** — stops all new sessions\n\nBudgets and hard stops count **live spend only**. Transcript cost imported from history never trips a budget. Alerts fire at 50%, 75%, 90%, and 100% thresholds.',
       },
     ],
   },

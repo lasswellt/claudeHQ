@@ -40,7 +40,9 @@ A self-hosted workforce management platform for Claude Code. Manage, monitor, an
 - **Repository Registry** -- Register repos, auto-detect dependencies, launch jobs against any codebase
 - **Job Orchestration** -- Full lifecycle: clone repo, create branch, install deps, run agent, commit, create PR
 - **GitHub Integration** -- Auto-create PRs, report status via Checks API, receive webhooks
-- **Cost Tracking** -- Per-session token/cost tracking with daily/monthly budgets (not yet working for background sessions; off by default)
+- **Machine Enrolment and Sign-ins** -- Enrol each machine with a one-time code (`scripts/install-agent.sh --enroll`) so it gets its own revocable tokens; agent version and an "agent out of date" tag show per machine; Settings > Security lists dashboard sign-ins, logs out other devices or everywhere, and can refuse the shared agent token
+- **Stored Conversations and Search** -- The hub keeps scrubbed, capped transcript text of past sessions and searches it (History "Search in: Conversation text", project home, `?term` in the command bar)
+- **Cost Tracking** -- Cost from transcripts (labelled "From transcript", dated by last activity) and live cost reported through OpenTelemetry, by day, repository, machine and project; budgets count live spend only (off by default)
 - **Scheduled Tasks** -- Cron-based recurring prompts
 - **Notifications** -- Webhooks to Discord, Slack, ntfy.sh, or any endpoint
 - **Docker Deployment** -- Single `docker compose up` runs everything
@@ -421,6 +423,18 @@ The Hub refuses to start unless all three tokens are set. The only exception is 
 
 Generate each one with `openssl rand -hex 32`. Tokens are compared in constant time, and a failed login is delayed.
 
+### Per-machine enrolment
+
+Instead of sharing `CHQ_AGENT_TOKEN` and `CHQ_HOOK_TOKEN` between machines, enrol each one:
+
+1. Open the machine page and click **Enrol** (this calls `POST /api/enrollment-codes`). The dialog shows a one-time code, valid for 10 minutes and shown once.
+2. On that machine run `scripts/install-agent.sh --hub-url wss://<hub> --machine-id <id> --enroll`. The code comes from a prompt or `CHQ_ENROLL_CODE`, never from an argument.
+3. The hub issues that machine its own agent and hook tokens. An enrolled agent can only connect as its own machine. **Revoke** on the machine page disconnects it; enrolling again rotates the tokens.
+
+Once every machine is enrolled, turn off **Settings > Security > Shared machine token** to refuse the shared token. The same page lists dashboard sign-ins (device, IP, last seen, expiry), revokes one, logs out other devices, or logs out everywhere.
+
+Each machine shows its agent version and build. **Agent out of date** means the agent speaks an older protocol than the hub; run `scripts/install-agent.sh` again on that machine to upgrade in place. Agents that announce the `resync` capability send a snapshot of their sessions on connect so the hub closes sessions that ended while the link was down.
+
 ### Agent (`~/.chq/config.json`)
 
 ```json
@@ -471,6 +485,25 @@ How the agent-view `state` maps to claudeHQ:
 
 A `done` session has only finished its turn. It stays resumable, so it stays listed until you stop it.
 
+## Stored Conversations and Search
+
+The hub pulls transcript text of past Claude Code sessions from enrolled agents that support it and stores it in SQLite with a full-text index.
+
+- **What is stored** -- prompts, replies, tool calls (with a short summary) and tool results. Long text and tool inputs/results are truncated and flagged. The session page's conversation view reads this copy.
+- **What is scrubbed** -- the agent scrubs secrets (API keys, tokens, credentials) with the shared patterns in `packages/shared/src/scrub.ts` before anything leaves the machine, and the hub scrubs detail again when it serves it. Pattern based, so best effort.
+- **Caps** -- `historyContentMaxPerSessionMb` (default 8) and `historyContentMaxMb` (default 2048) in the hub config. Sessions over the per-session cap are pruned first, then the oldest until the total fits. Pruned sessions keep their summary but drop out of search.
+- **Search** -- Sessions > History with **Search in: Conversation text**, **Search conversations** on a project home, or `?term` in the command bar. Up to 8 words and 200 characters per query; at most 500 hits over 10 pages. `GET /api/history/search?q=...`.
+- **Forgetting** -- `DELETE /api/sessions/:id/messages` deletes one session's stored text, removes it from search, marks it pruned (so it is not pulled again) and writes an audit entry. The session record, summary and cost remain.
+
+## Costs
+
+The Costs page and `GET /api/costs/summary`, `/by-repo`, `/by-project` report spend by when it happened, split in two:
+
+- **From transcript** -- read from the session transcript during history ingest and dated by the session's last activity. Importing old history never counts as live spend.
+- **Live** -- Claude Code's OpenTelemetry cost and token metrics. The agent enables telemetry for Claude Code and posts to the hub's `/hooks/otlp/v1/metrics` with the hook token through a headers helper, so the token is not written into Claude settings.
+
+Budgets (`PUT /api/costs/budget`), the monthly hard stop and per-session caps count live spend only. The by-project view groups both sources by project; sessions outside any project are listed separately.
+
 ## Dashboard Pages
 
 | Page | URL | Description |
@@ -488,8 +521,9 @@ A `done` session has only finished its turn. It stays resumable, so it stays lis
 | Queue | `/queues` | Per-machine task queues, add/remove/reorder |
 | Approvals | `/approvals` | Pending approval requests, bulk actions |
 | Scheduled Tasks | `/scheduled-tasks` | Cron-based recurring tasks |
-| Costs | `/costs` | Today/week/month spend, cost by repo/machine |
+| Costs | `/costs` | Today/week/month spend (live vs from transcript), cost by repo/machine/project |
 | Settings | `/settings/approval-policies` | Approval policy rules |
+| Security | `/settings/security` | Sign-ins, log out everywhere, shared machine token |
 | GitHub | `/settings/github` | GitHub App setup wizard |
 
 ## GitHub Integration
@@ -535,6 +569,8 @@ POST   /api/auth/login            { token } -> sets chq_session cookie
 GET    /api/auth/me               200 when signed in, else 401
 POST   /api/auth/logout           Clears the cookie
 ```
+
+Also: `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `POST /api/auth/logout-all` (sign-ins); `POST /api/enrollment-codes` (dashboard) and `POST /api/enroll` (agent exchange, no cookie) for enrolment.
 
 ### Sessions
 
