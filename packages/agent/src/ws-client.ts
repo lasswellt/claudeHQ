@@ -2,6 +2,7 @@ import WebSocket from 'ws';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import {
+  AGENT_CAPABILITIES,
   PROTOCOL_VERSION,
   type AgentToHubMessage,
   type HubToAgentMessage,
@@ -76,7 +77,7 @@ export function buildRegisterMessage(
     version: opts.version,
     maxSessions: opts.maxSessions,
     os: opts.os,
-    capabilities: ['projects', 'history', 'resume'],
+    capabilities: [...AGENT_CAPABILITIES],
     protocolVersion: PROTOCOL_VERSION,
     ...(opts.buildId ? { buildId: opts.buildId.slice(0, 64) } : {}),
     ...(opts.arch ? { arch: opts.arch.slice(0, 32) } : {}),
