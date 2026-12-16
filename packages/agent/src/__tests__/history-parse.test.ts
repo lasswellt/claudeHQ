@@ -72,6 +72,94 @@ describe('HistoryAccumulator', () => {
     expect(s.outputTokens).toBe(9);
   });
 
+  it('keeps the last cost-state per model, cache and thinking tokens included', () => {
+    const cs = (total: number, sonnetOut: number): string =>
+      JSON.stringify({
+        type: 'cost-state',
+        totalCostUSD: total,
+        modelUsage: {
+          'model-a': {
+            costUSD: total - 0.5,
+            inputTokens: 100,
+            outputTokens: sonnetOut,
+            thinkingTokens: 7,
+            cacheReadInputTokens: 1000,
+            cacheCreationInputTokens: 50,
+          },
+          'model-b': {
+            costUSD: 0.5,
+            inputTokens: 10,
+            outputTokens: 5,
+            cacheReadInputTokens: 20,
+            cacheCreationInputTokens: 2,
+          },
+        },
+      });
+    const { s } = run([cs(1, 10), cs(3, 40)]);
+    expect(historySummarySchema.safeParse(s).success).toBe(true);
+    expect(s.costSource).toBe('cost-state');
+    expect(s.costUsd).toBe(3);
+    expect(s.inputTokens).toBe(110);
+    expect(s.outputTokens).toBe(45);
+    expect(s.cacheReadTokens).toBe(1020);
+    expect(s.cacheCreationTokens).toBe(52);
+    expect(s.thinkingTokens).toBe(7);
+    expect(s.modelCosts).toEqual([
+      {
+        model: 'model-a',
+        costUsd: 2.5,
+        inputTokens: 100,
+        outputTokens: 40,
+        cacheReadTokens: 1000,
+        cacheCreationTokens: 50,
+      },
+      {
+        model: 'model-b',
+        costUsd: 0.5,
+        inputTokens: 10,
+        outputTokens: 5,
+        cacheReadTokens: 20,
+        cacheCreationTokens: 2,
+      },
+    ]);
+  });
+
+  it('falls back to usage per model with cache tokens and marks it as usage', () => {
+    const a = (id: string, model: string, out: number): string =>
+      JSON.stringify({
+        type: 'assistant',
+        message: {
+          id,
+          model,
+          usage: {
+            input_tokens: 10,
+            output_tokens: out,
+            cache_read_input_tokens: 100,
+            cache_creation_input_tokens: 5,
+          },
+        },
+      });
+    const { s } = run([a('m1', 'model-a', 3), a('m1', 'model-a', 5), a('m2', 'model-b', 4)]);
+    expect(historySummarySchema.safeParse(s).success).toBe(true);
+    expect(s.costSource).toBe('usage');
+    expect(s.costUsd).toBeUndefined();
+    expect(s.cacheReadTokens).toBe(200);
+    expect(s.cacheCreationTokens).toBe(10);
+    expect(s.thinkingTokens).toBeUndefined();
+    expect(s.modelCosts?.map((m) => [m.model, m.outputTokens, m.costUsd])).toEqual([
+      ['model-a', 5, 0],
+      ['model-b', 4, 0],
+    ]);
+  });
+
+  it('caps modelCosts at 8 models', () => {
+    const modelUsage: Record<string, unknown> = {};
+    for (let i = 0; i < 10; i++) modelUsage[`m${i}`] = { costUSD: i, outputTokens: 1 };
+    const { s } = run([JSON.stringify({ type: 'cost-state', totalCostUSD: 45, modelUsage })]);
+    expect(s.modelCosts).toHaveLength(8);
+    expect(s.modelCosts?.[0]?.model).toBe('m9');
+  });
+
   it('never throws on malformed or unknown lines', () => {
     const { acc, s } = run([
       '{',

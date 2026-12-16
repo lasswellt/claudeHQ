@@ -1,5 +1,5 @@
 import { scrubText, capText } from '@chq/shared';
-import type { HistoryMessage, HistorySummary } from '@chq/shared';
+import type { HistoryMessage, HistoryModelCost, HistorySummary } from '@chq/shared';
 
 /** Fields the caller knows from the filesystem, not from the transcript. */
 export interface HistoryFileMeta {
@@ -29,6 +29,27 @@ function clean(text: string): string {
 interface Usage {
   input: number;
   output: number;
+  cacheRead: number;
+  cacheCreation: number;
+  thinking: number;
+}
+
+const MODEL_COSTS_MAX = 8;
+
+function emptyUsage(): Usage {
+  return { input: 0, output: 0, cacheRead: 0, cacheCreation: 0, thinking: 0 };
+}
+function addUsage(into: Usage, u: Usage): void {
+  into.input += u.input;
+  into.output += u.output;
+  into.cacheRead += u.cacheRead;
+  into.cacheCreation += u.cacheCreation;
+  into.thinking += u.thinking;
+}
+
+interface ModelUsage extends Usage {
+  model: string;
+  costUsd: number;
 }
 
 /**
@@ -59,10 +80,11 @@ export class HistoryAccumulator {
   private parentSessionId: string | undefined;
   private lineageVia: string | undefined;
   private costUsd: number | undefined;
-  private costTokens: Usage | undefined;
+  /** Per-model breakdown of the last cost-state line that carried modelUsage (cumulative: last wins). */
+  private costModels: ModelUsage[] | undefined;
   /** Assistant usage keyed by message id: streamed chunks repeat the id, the last one wins. */
-  private usageById = new Map<string, Usage>();
-  private anonUsage: Usage = { input: 0, output: 0 };
+  private usageById = new Map<string, ModelUsage>();
+  private anonUsage: ModelUsage[] = [];
 
   constructor(private readonly meta: HistoryFileMeta) {}
 
@@ -150,13 +172,18 @@ export class HistoryAccumulator {
       this.model = str(message?.model) ?? this.model;
       const usage = isRecord(message?.usage) ? message.usage : undefined;
       if (usage) {
-        const u = { input: num(usage.input_tokens), output: num(usage.output_tokens) };
+        const u: ModelUsage = {
+          model: str(message?.model) ?? 'unknown',
+          costUsd: 0,
+          input: num(usage.input_tokens),
+          output: num(usage.output_tokens),
+          cacheRead: num(usage.cache_read_input_tokens),
+          cacheCreation: num(usage.cache_creation_input_tokens),
+          thinking: 0,
+        };
         const id = str(message?.id);
         if (id) this.usageById.set(id, u);
-        else {
-          this.anonUsage.input += u.input;
-          this.anonUsage.output += u.output;
-        }
+        else this.anonUsage.push(u);
       }
     } else if (type === 'system' && e.subtype === 'compact_boundary') {
       this.compactionCount++;
@@ -172,13 +199,20 @@ export class HistoryAccumulator {
       this.costUsd = e.totalCostUSD;
     }
     if (isRecord(e.modelUsage)) {
-      const t: Usage = { input: 0, output: 0 };
-      for (const m of Object.values(e.modelUsage)) {
+      const models: ModelUsage[] = [];
+      for (const [model, m] of Object.entries(e.modelUsage)) {
         if (!isRecord(m)) continue;
-        t.input += num(m.inputTokens);
-        t.output += num(m.outputTokens);
+        models.push({
+          model,
+          costUsd: num(m.costUSD),
+          input: num(m.inputTokens),
+          output: num(m.outputTokens),
+          cacheRead: num(m.cacheReadInputTokens),
+          cacheCreation: num(m.cacheCreationInputTokens),
+          thinking: num(m.thinkingTokens),
+        });
       }
-      this.costTokens = t;
+      this.costModels = models;
     }
   }
 
@@ -200,7 +234,9 @@ export class HistoryAccumulator {
    * @returns scrubbed, capped HistorySummary
    */
   finish(): HistorySummary {
-    const tokens = this.costTokens ?? this.summedUsage();
+    const models = this.costModels ?? this.summedUsage();
+    const tokens = emptyUsage();
+    for (const m of models) addUsage(tokens, m);
     const title = this.customTitle ?? this.agentName ?? this.aiTitle ?? this.firstPrompt;
     const out: HistorySummary = {
       sessionId: this.meta.sessionId,
@@ -229,20 +265,44 @@ export class HistoryAccumulator {
       if (this.lineageVia !== undefined) out.lineageVia = this.lineageVia.slice(0, 64);
     }
     if (this.costUsd !== undefined) out.costUsd = this.costUsd;
-    if (tokens.input > 0 || tokens.output > 0) {
+    const hasTokens =
+      tokens.input > 0 || tokens.output > 0 || tokens.cacheRead > 0 || tokens.cacheCreation > 0;
+    if (hasTokens) {
       out.inputTokens = Math.round(tokens.input);
       out.outputTokens = Math.round(tokens.output);
+      out.cacheReadTokens = Math.round(tokens.cacheRead);
+      out.cacheCreationTokens = Math.round(tokens.cacheCreation);
+      if (tokens.thinking > 0) out.thinkingTokens = Math.round(tokens.thinking);
+    }
+    if (this.costUsd !== undefined || this.costModels !== undefined) out.costSource = 'cost-state';
+    else if (hasTokens) out.costSource = 'usage';
+    if (hasTokens) {
+      // Usage fallback carries no USD (costUsd 0): pricing is the hub's job.
+      const costs: HistoryModelCost[] = models
+        .map((m) => ({
+          model: m.model.slice(0, 128),
+          costUsd: m.costUsd,
+          inputTokens: Math.round(m.input),
+          outputTokens: Math.round(m.output),
+          cacheReadTokens: Math.round(m.cacheRead),
+          cacheCreationTokens: Math.round(m.cacheCreation),
+        }))
+        .sort((a, b) => b.costUsd - a.costUsd || b.outputTokens - a.outputTokens)
+        .slice(0, MODEL_COSTS_MAX);
+      if (costs.length > 0) out.modelCosts = costs;
     }
     return out;
   }
 
-  private summedUsage(): Usage {
-    const t: Usage = { ...this.anonUsage };
-    for (const u of this.usageById.values()) {
-      t.input += u.input;
-      t.output += u.output;
+  /** Message usage summed per model; the fallback when no cost-state carried modelUsage. */
+  private summedUsage(): ModelUsage[] {
+    const byModel = new Map<string, ModelUsage>();
+    for (const u of [...this.anonUsage, ...this.usageById.values()]) {
+      const t = byModel.get(u.model) ?? { ...emptyUsage(), model: u.model, costUsd: 0 };
+      addUsage(t, u);
+      byModel.set(u.model, t);
     }
-    return t;
+    return [...byModel.values()];
   }
 }
 
