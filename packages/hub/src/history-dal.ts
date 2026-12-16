@@ -1,6 +1,8 @@
 import type Database from 'better-sqlite3';
 import type { HistorySummary } from '@chq/shared';
 import { linkSessions } from './project-links.js';
+import { recordTranscriptCost } from './costs/cost-dal.js';
+import { computeCost } from './costs/formula.js';
 
 interface ExistingRow {
   id: string;
@@ -16,9 +18,61 @@ function toSeconds(value: number | undefined): number | null {
 }
 
 /**
+ * Normalizes lastMessageAt to epoch seconds for the ledger. Summaries priced from message usage
+ * carry costUsd 0 per model; their tokens are priced with the hub pricing table (unknown models
+ * stay 0). Cost-state summaries keep their cost.
+ */
+function priceUsageSummary(s: HistorySummary): HistorySummary {
+  const at = toSeconds(s.lastMessageAt) ?? toSeconds(s.mtime) ?? undefined;
+  if (s.costSource !== 'usage') return { ...s, lastMessageAt: at };
+  const rows =
+    s.modelCosts && s.modelCosts.length > 0
+      ? s.modelCosts
+      : [
+          {
+            model: s.model ?? 'unknown',
+            costUsd: 0,
+            inputTokens: s.inputTokens ?? 0,
+            outputTokens: s.outputTokens ?? 0,
+            cacheReadTokens: s.cacheReadTokens ?? 0,
+            cacheCreationTokens: s.cacheCreationTokens ?? 0,
+          },
+        ];
+  const modelCosts = rows.map((m) => ({
+    ...m,
+    costUsd: computeCost({
+      model: m.model,
+      inputTokens: m.inputTokens,
+      outputTokens: m.outputTokens,
+      cacheReadTokens: m.cacheReadTokens,
+      cacheWriteTokens: m.cacheCreationTokens,
+    }).totalUsd,
+  }));
+  const { costUsd: _unpriced, ...rest } = s;
+  return { ...rest, modelCosts, lastMessageAt: at };
+}
+
+/**
+ * Records the transcript cost, then dates the rollup row by the session's own last activity so
+ * readers that still window on `session_costs.created_at` do not see a backfill as spend today.
+ */
+function recordCost(
+  db: Database.Database,
+  rowId: string,
+  machineId: string,
+  s: HistorySummary,
+): void {
+  if (!recordTranscriptCost(db, rowId, s.sessionId, machineId, priceUsageSummary(s))) return;
+  db.prepare(
+    'UPDATE session_costs SET created_at = incurred_at WHERE session_id = ? AND incurred_at IS NOT NULL',
+  ).run(rowId);
+}
+
+/**
  * Indexes past-session summaries from one machine. Resolves rows by `id` OR `claude_session_id`,
  * never changes a running row's status/machine/cwd, and lets the copy with the latest
- * `lastMessageAt` own `machine_id`. History cost is not written to session_costs.
+ * `lastMessageAt` own `machine_id`. Each non-running session's transcript cost goes to the cost
+ * ledger (source 'transcript') dated by its own last message, so it never counts as live spend.
  */
 export function ingestHistory(
   db: Database.Database,
@@ -111,6 +165,7 @@ export function ingestHistory(
       if (!existing) {
         insert.run(params);
         touchedIds.push(s.sessionId);
+        recordCost(db, s.sessionId, machineId, s);
       } else {
         const running = existing.status === 'running';
         const sameMachine = existing.machine_id === machineId;
@@ -123,6 +178,9 @@ export function ingestHistory(
           updateMeta.run({ ...params, id: existing.id });
           if (!running) takeOwnership.run({ id: existing.id, machineId, lastAt });
           touchedIds.push(existing.id);
+          if (!running) {
+            recordCost(db, existing.id, machineId, s);
+          }
         }
       }
       upsertTranscript.run(machineId, s.sessionId, s.path, s.sizeBytes, toSeconds(s.mtime) ?? now);
