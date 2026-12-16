@@ -10,3 +10,8 @@ Ruling: T-008 resolveMachineAuth takes db first; accepted Tier 2 (T-008, round 1
 ## 2026-12-16T01:40:51Z build wave 2 4/4 done (T-002 b9982fb, T-003 962f45f, T-004 25f68dc, T-011 2ccd067)
 Ruling: T-011 left server.ts hookRoutes without db and the rate-limit copy of the token check; folded into T-010 notes + 2 added checks (T-011, round 1)
 Ruling: T-007 scope+packages/shared/src/types.ts to widen MachineRecord.meta (T-002 concern)
+## 2026-12-16T01:40:51Z build wave 3 start: T-005 T-006 T-007 T-009
+## 2026-12-16T01:42:44Z build wave 3 4/4 done (T-005 4edd775+fix, T-006 42f38a0, T-007 4dd37b0, T-009 4613f04)
+Ruling: T-005 needed ws-client.ts to advertise 'resync'; main thread made the one-line change (capabilities from AGENT_CAPABILITIES) (T-005, round 1)
+Ruling: T-006 marks lost sessions failed with a 'Lost:' outcome_summary (no 'lost' status in shared); accepted Tier 2 (T-006, round 1)
+Ruling: T-009 revoke-closes-socket and last_auth folded into T-010 with scope+routes/machine-auth.ts and 2 added checks
